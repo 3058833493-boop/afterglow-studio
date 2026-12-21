@@ -1,0 +1,51 @@
+/* Keep the timeline available while changing a comment's anchor. */
+body[data-tab=raw] #filmNotes .noteComposer:has(#quickInput[data-locked-time]) .noteTime{color:var(--hot)}
+body[data-tab=raw] #filmNotes .noteTime svg{stroke:currentColor}
+#library #momentOpen,#library #momentSave{
+  flex:none;gap:6px;height:31px;padding:0 13px;border-radius:7px;
+  color:#2c190e;font-size:13px;font-weight:620;background:var(--hot);
+}
+#library :is(#momentOpen,#momentSave):hover{background:#ffc09e}
+#library #momentOpen svg{width:16px;height:16px;stroke-width:1.9}
+.transportRow{position:relative}
+@container (min-width:585px){
+  #momentOpen{position:absolute;left:50%;transform:translateX(-50%)}
+}
+#momentEditor{
+  display:flex;align-items:center;gap:8px;max-width:800px;
+  margin:0 auto 17px;padding:8px 9px 8px 11px;
+  background:#1b1c20;border:1px solid #464449;border-radius:12px;
+}
+#momentEditor:focus-within{border-color:#98694e}
+#momentEditor .momentAnchor{display:flex;flex-direction:column;align-items:center;flex:none;gap:2px}
+#momentEditor :is(#momentJump,#momentMove,#momentNext,#momentClose){
+  font-size:12px;gap:5px;line-height:20px;padding:0 4px;border-radius:5px;
+}
+#momentEditor #momentJump{font:12px/21px ui-monospace,Menlo,monospace;color:var(--hot)}
+#momentJump svg{width:14px;height:14px}
+#momentEditor #momentClose{padding:5px;color:#b6b8be}
+#momentEditor #momentText{
+  flex:1;resize:none;height:46px;min-width:0;padding:3px 8px;
+  border:0;background:#111215;border-radius:6px;line-height:20px;font-size:13px;
+}
+#library #deskPins .notePin:hover{z-index:5}
+@container (max-width:475px){
+  #library #momentOpen{height:29px;padding:0 9px;font-size:12px}
+  #momentOpen i,.transportRow .deskTime span{display:none}
+  #momentEditor{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;padding:8px}
+  #momentEditor .momentAnchor{flex-direction:row;flex-wrap:wrap}
+  #momentEditor #momentText{grid-row:1;grid-column:1/-1;width:100%;flex:auto}
+  #library #momentSave{height:28px;padding:0 8px;font-size:12px}
+}
+@container (max-width:385px){
+  #library .transportRow #playLoop{display:none}
+  #library .transportRow :is(#beforeFrame,#afterFrame){width:24px}
+}
+@container (max-width:330px){
+  #library .transportRow #speed{display:none}
+  #library #momentOpen{padding:0 5px}
+}
+@media (max-height:520px){
+  #momentEditor{margin-bottom:12px;padding:4px}
+  #momentEditor #momentText{height:30px}
+}

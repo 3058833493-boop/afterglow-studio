@@ -1,0 +1,43 @@
+/* On phones both panels start as drawers. Keep the main navigation visible. */
+@media(min-width:616px){
+body[data-tab=library]:has(#listDrawer[aria-expanded=false]):has(#notesDrawer[aria-expanded=false])>header{display:none}
+body[data-tab=library] #library:not([hidden]):has(#listDrawer[aria-expanded=false]):has(#notesDrawer[aria-expanded=false]){height:100dvh}
+}
+#library:not(.theatre) .deskStage:has(#listDrawer[aria-expanded=false]):has(#notesDrawer[aria-expanded=false]) :is(#focusMode,#speed,#playLoop,#beforeFrame,#afterFrame){display:none}
+#library .deskTitle{font-size:13px;color:#c4c5cc;flex:1;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:center;padding-inline:9px}
+#library:not(.pairedMode) .deskToolbar>.row:last-child{justify-content:flex-end}
+#library #reviewInspector .noteComposer textarea{height:auto!important;min-height:62px;resize:vertical;overflow:auto}
+#library #reviewInspector .noteComposer .row{display:flex}
+#library #reviewInspector .noteComposer kbd{display:none}
+#library.noMatches .deskTitle{display:none}
+@container(min-width:610px){
+ #library:not(.pairedMode) .deskToolbar>.row{flex:1}
+ #library:not(.pairedMode) .deskTitle{flex:1.1}
+}
+@container(max-width:465px){
+ #library .deskToolbar .deskTitle{font-size:11px}
+ #library .deskToolbar #position{min-width:37px;font-size:10px}
+}
+@container(min-width:302px) and (max-width:405px){
+ #library :is(#listDrawer,#notesDrawer)[aria-expanded=false]{width:auto;padding-inline:6px;font-size:12px}
+ #library :is(#listDrawer,#notesDrawer)[aria-expanded=false] span{display:inline}
+}
+@container(max-width:350px){#library .deskToolbar .deskTitle{display:none}}
+
+#content .reviewHead{margin:14px 0;gap:9px;flex-wrap:wrap}
+#content .reviewHead .row{gap:4px}
+#content .reviewHead button{padding:5px 10px}
+#content .reviewHead button[aria-pressed=true]{color:#ffc5a6;background:#402f26;border-color:#684e3e}
+#content .reviewHead #roleFilter{flex:1;max-width:200px;min-width:137px;font-size:12px;padding:7px 8px}
+#content .reviewTicket .small{overflow-wrap:anywhere;min-width:0}
+#content .ticketTools{flex-wrap:wrap}
+#content .ticketTools button{font-size:12px}
+#dialog.reviewModal #tickets{max-height:max(88px,calc(84dvh - 200px))}
+@media(max-width:520px){
+ #content .reviewHead .row{width:100%}
+ #content .reviewHead button{flex:1;font-size:12px;padding-inline:5px}
+ #content .reviewHead #roleFilter{max-width:none}
+ #content .ticketTools .small{flex-basis:100%}
+ #dialog.reviewModal #tickets{max-height:max(75px,calc(84dvh - 265px))}
+}
+@media(max-height:460px){#dialog.reviewModal{overflow:auto}}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>正式版 · Afterglow Studio</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/public/style.css">
+<link rel="stylesheet" href="/public/review.css">
+<link rel="stylesheet" href="/public/endings.css">
+<link rel="stylesheet" href="/public/desk.css">
+<link rel="stylesheet" href="/public/endings-picker.css">
+<link rel="stylesheet" href="/public/review-moments.css">
+<link rel="stylesheet" href="/public/review-pair.css">
+<link rel="stylesheet" href="/public/review-focus.css">
+<link rel="icon" href="/public/afterglow-logo.png">
+<link rel="stylesheet" href="/public/ref-tasks.css">
+<link rel="stylesheet" href="/public/production.css">
+<link rel="stylesheet" href="/public/task-detail.css">
+</head>
+<body>
+<header>
+ <div class="brand"><img src="/public/afterglow-logo.png" alt=""><b>Afterglow</b><span>Studio</span><small class="edition" title="正式版 · 独立工作区">正式版</small></div>
+ <nav id="tabs" aria-label="工作台"><button data-tab="library" class="on"><i data-i="film"></i>成片审阅</button><button data-tab="raw"><i data-i="camera"></i>人物原片</button><button data-tab="refs"><i data-i="refs"></i>模仿参考</button></nav>
+ <div class="actions"><span id="saved" class="small">已存本机</span><button class="ghost" id="notes"><i data-i="chat"></i>意见汇总 <b id="ncount">0</b></button></div>
+</header>
+<main id="library"></main>
+<main id="refs" hidden></main>
+<dialog id="dialog"><div class="row between"><h2 id="dtitle"></h2><button id="close" class="icon" aria-label="关闭"><i data-i="close"></i></button></div><div id="content"></div></dialog>
+<div role="status" id="toast" hidden></div>
+<script src="/public/studio.js"></script>
+<script src="/public/prompt-templates.js"></script>
+<script src="/public/review-handoff.js"></script>
+<script src="/public/review.js"></script>
+<script src="/public/refs.js"></script>
+<script src="/public/ending-data.js"></script>
+<script src="/public/endings.js"></script>
+<script src="/public/review-folders.js"></script>
+<script src="/public/ref-match.js"></script>
+<script src="/public/review-moments.js"></script>
+<script src="/public/review-pair.js"></script>
+<script src="/public/desk.js"></script>
+<script src="/public/production-model.js"></script>
+<script src="/public/production.js"></script>
+<script src="/public/preview.js"></script>
+<script src="/public/boot.js"></script>
+</body></html>

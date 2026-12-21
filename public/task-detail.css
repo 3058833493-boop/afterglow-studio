@@ -1,0 +1,9 @@
+/* Source take to finished versions. */
+.pt-source button:focus-visible{outline:2px solid #ffb48f;outline-offset:2px}
+.pt-source>summary{cursor:pointer;list-style:none;display:flex;gap:9px;align-items:center;font-size:13px}
+.pt-source>summary:after{content:"";flex:none;width:6px;height:6px;margin:0 4px 3px 0;border:solid #9699a5;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.pt-source[open]>summary:after{transform:rotate(225deg);margin-bottom:-3px}
+.pt-source>summary small{margin-left:auto;font-size:11px;color:#999da9}
+#library .pt-source .pipeBody{grid-template-columns:minmax(0,1fr);gap:5px}
+#library .pt-source button.plain{font-size:12px;justify-content:space-between;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.55;padding:4px 2px}
+.pt-source i svg{width:15px;height:15px}
