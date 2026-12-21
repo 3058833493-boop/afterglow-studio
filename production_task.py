@@ -291,9 +291,10 @@ def brief(db, ref, task, manifest):
             same_ref = clip.get("referenceId") == ref["id"] or (role["id"], clip["id"]) in used
             if not (same_ref or clip.get("file") in files or role.get("name") in names):
                 continue
-            row = fields(clip, "id file label ref model approved")
+            row = fields(clip, "id file label ref model approved rawReview")
             if row.get("file"):
-                candidates.append(dict(row, roleId=role["id"], role=role["name"], sameRef=same_ref,
+                candidates.append(dict(row, roleId=role["id"], characterId=role.get("characterId"),
+                                       role=role["name"], sameRef=same_ref,
                                        meta=fields(clip.get("meta") or {}, "w h fps frames duration"),
                                        **asset("media", row["file"], False)))
     return clean(dict(task=task, reference=info, candidates=candidates, manifest=manifest))
@@ -404,14 +405,76 @@ def remake_body(match):
     return "\n\n".join(p.strip() for p in re.split(r"\r?\n[ \t]*\r?\n+", raw))
 
 
-def bb_key(ref_id, cast, version, body, task_id, updated_at):
-    """Mirror ref-bb.js sourceKey and JSON.stringify, including non-BMP characters."""
+def source_key(body):
+    """Mirror ref-bb.js sourceKey, including non-BMP characters."""
     stamp = 2166136261
     for c in body:
         stamp = ((stamp ^ ord(c)) * 16777619) & 0xffffffff
-    tag = f"{stamp:x}"
+    return f"{stamp:x}"
+
+
+def bb_key(ref_id, cast, version, body, task_id, updated_at):
+    tag = source_key(body)
     return tag, json.dumps([ref_id, cast, version, tag, task_id, updated_at],
                            ensure_ascii=False, separators=(",", ":"))
+
+
+def frame_source_at(match, task):
+    """Only pure file deliveries preserve the current frame-review clock."""
+    updated = task.get("updatedAt", 0)
+    binding = match.get("frameReviewBinding")
+    if (isinstance(binding, dict) and binding.get("taskId") == task["id"]
+            and type(binding.get("updatedAt")) is int and binding["updatedAt"] == updated
+            and type(binding.get("sourceAt")) is int and 0 < binding["sourceAt"] <= min(updated, 2**53 - 1)):
+        return binding["sourceAt"]
+    return updated
+
+
+def approved_frames(ref, task, result):
+    """Rebuild the browser's current take keys and verify both files, read-only."""
+    reviews = ref.get("frameReviews")
+    notes = ref.get("frameNotes", [])
+    if not isinstance(reviews, dict) or not reviews or not isinstance(notes, list):
+        return {}
+    pending = {n["frameRequest"]["key"] for n in notes if isinstance(n, dict) and not n.get("done")
+               and isinstance(n.get("frameRequest"), dict) and isinstance(n["frameRequest"].get("key"), str)}
+    take = re.search(r"\bV\d+\b", task.get("title") or "", re.I | re.ASCII)
+    version = take[0].upper() if take else "V" + str(result["version"])
+    source_at = frame_source_at(ref.get("match") or {}, task)
+    prompts = {s["id"]: s["en"].strip() for s in result["bbShots"]}
+    approved = {}
+    slots = task.get("slots", [])
+    if len({s["id"] for s in slots}) != len(slots):
+        return {}
+    for slot in slots:
+        sid, frames = slot["id"], frame_names(slot)
+        if slot["kind"] != "video" or not all(frames.values()) or frames != result["shotFrames"].get(sid):
+            continue
+        # Preserve frame-review.js property order for JSON.stringify. Neither an
+        # archived take nor a BB draft can supply a missing task frame.
+        link = dict(refId=ref["id"], taskId=task["id"], taskUpdatedAt=source_at, shotId=sid,
+                    **frames, scriptVersion=result["version"], stamp=result["stamp"], cast=result["cast"],
+                    en=prompts.get(sid, ""))
+        digest = source_key(json.dumps(link, ensure_ascii=False, separators=(",", ":")))
+        key = f"{task['id']}-{sid}-{digest}"
+        row = reviews.get(key)
+        if (key in pending or not isinstance(row, dict) or row.get("key") != key
+                or row.get("version") != version or type(row.get("approvedAt")) is not int
+                or row["approvedAt"] <= 0 or any(type(row.get(k)) is not type(v) or row[k] != v
+                                                for k, v in link.items())):
+            continue
+        try:
+            for which in ("first", "last"):
+                expected = row.get(which + "Hash")
+                if (not isinstance(expected, str) or not re.fullmatch("[0-9a-f]{64}", expected)
+                        or asset("media", frames[which + "Frame"], True).get("sha256") != expected):
+                    break
+            else:
+                approved[sid] = fields(row, "key approvedAt version firstFrame lastFrame firstHash lastHash")
+        except (OSError, ValueError):
+            # Missing, linked or changing files require a fresh review.
+            continue
+    return approved
 
 
 def linked_clips(db, ref_id, videos):
@@ -431,8 +494,8 @@ def linked_clips(db, ref_id, videos):
             if (clip.get("referenceId") != ref_id and (role["id"], clip["id"]) not in used
                     and clip.get("file") not in files):
                 continue
-            row = fields(clip, "id file label model approved")
-            row.update(roleId=role["id"], role=role.get("name", ""),
+            row = fields(clip, "id file label model approved rawReview")
+            row.update(roleId=role["id"], characterId=role.get("characterId"), role=role.get("name", ""),
                        slotIds=files.get(clip.get("file"), []),
                        meta=fields(clip.get("meta") or {}, "w h fps frames duration"),
                        **asset("media", row.get("file"), False))
@@ -465,7 +528,7 @@ def handoff(db, ref_id):
     info["match"]["remakeRevision"] = version
     result = dict(refId=ref_id, cast=cast, version=version, stamp=stamp, reference=info,
                   taskId=task_id, taskBoundAt=bound_at, taskUpdatedAt=0,
-                  bbShots=[], missingShotIds=[], shotFrames={}, frameReviewRequired=True,
+                  bbShots=[], missingShotIds=[], shotFrames={}, approvedFrames={}, frameReviewRequired=True,
                   frameReviewScope="bb_new_or_retry_only", frameReviewNotice=FRAME_REVIEW_NOTICE)
     videos = []
 
@@ -530,6 +593,8 @@ def handoff(db, ref_id):
     result.update(bbShots=shots, missingShotIds=missing)
     result["shotFrames"].update({s["id"]: frame_names(s) for s in shots
                                  if any(s.get(name) for name in FRAME_FIELDS)})
+    if task_id and not any(ref is past for r in db.get("references", []) for past in r.get("sourceHistory", [])):
+        result["approvedFrames"] = approved_frames(ref, task, result)
     if not shots or missing:
         return finish("derive_if_missing", "先核对现有原片，仅为确实缺少的镜头按当前翻拍稿补词。")
     return finish("ready", "先核对已有原片与本次制作范围。需生成视频时，作者确认首尾帧后才可提交该镜 en。")
@@ -588,12 +653,15 @@ def publish_prompt(url, db, ref_id, file, task_id=None, cast=None):
 def record_delivery(ref, task, now):
     """Register delivered files without invalidating a current creative binding."""
     previous = task.get("updatedAt", 0)
-    task["updatedAt"] = max(now, previous + 1)
     m = ref.get("match") or {}
+    source_at = frame_source_at(m, task)
+    task["updatedAt"] = max(now, previous + 1)
     if (task["id"] != m.get("remakeTaskId") or previous != m.get("remakeTaskUpdatedAt")
             or task.get("refId") != ref["id"] or task.get("archived")):
         return
     m["remakeTaskUpdatedAt"] = task["updatedAt"]
+    if type(source_at) is int and source_at > 0:
+        m["frameReviewBinding"] = dict(taskId=task["id"], updatedAt=task["updatedAt"], sourceAt=source_at)
     draft = m.get("bbDraft")
     if isinstance(draft, dict):
         cast = chosen_role(m) or (m.get("character") or "").strip()

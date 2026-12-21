@@ -39,33 +39,30 @@ function refStage(cur){
  const task=m.remakeTaskId?(cur.productionTasks||[]).find(t=>t.id===m.remakeTaskId&&t.refId===cur.id&&!t.archived):null;
  const outdated=!!m.remakeTaskId&&(!task||task.updatedAt!==m.remakeTaskUpdatedAt);
  const version=Number(m.remakeRevision)||(body?1:0);
- const mode=body&&!recast&&!outdated?'approve':cast?'script':'reference';
+ const mode=body&&!recast&&!outdated?'approve':cast?'script':'castScript';
  return {body,cast,authorCast,recast,outdated,version,task,mode};
 }
 const refCommands={
- reference:['推荐角色','复制选角指令','查站内热度、增长和可用原片，推荐人选，等你选择。'],
- script:['编写翻拍脚本','复制写稿指令','按指定人选写双语翻拍稿和分镜，先交你审核。'],
+ castScript:['复制发给 Agent 选角写脚本','按参考片和站内数据选角，写回双语脚本供审核。'],
+ script:['复制发给 Agent 写脚本','按指定人选写回双语脚本供审核。'],
+ approve:['定稿 · 复制发给 Agent 开拍','优先复用原片，缺镜先审首尾帧，多镜先询问是否分窗。']
 };
 function refPromptFor(cur,mode='body'){
  const {body,cast}=refStage(cur);
  if(mode==='body')return body;
- if(!Object.hasOwn(refCommands,mode)||(mode==='script'&&!cast))return '';
+ if(mode!==refStage(cur).mode||!['castScript','script'].includes(mode))return '';
  const instruction=StudioPrompts.get(mode);
  const source=[cur.id,cur.title,cur.video?'workspace/media/'+cur.video:cur.url?.split(/[?#]/)[0]].filter(Boolean).join(' · ');
  const context=['参考 / Reference  '+source];
- if(mode!=='reference')context.push('人选 / Cast  '+(cast||'以当前稿为准 / As written'));
+ if(mode==='script')context.push('人选 / Cast  '+cast);
  const images=typeof RefImages==='undefined'?'':RefImages.handoff(cur.id,cast);
  if(images&&mode==='script')context.push(images);
  const notes=String(cur.notes||'').trim();
- if(notes)context.push('创意建议 / Review notes\n'+notes);
+ if(notes)context.push('参考意见 / Review notes\n'+notes);
  return [instruction,...context].join('\n\n');
 }
 function refCreativePanel(cur){
- const state=refStage(cur),{body,cast,authorCast,recast,outdated,mode,version}=state;
- const actions=Object.entries(refCommands).map(([key,[label,,tip]])=>{
-  const hint=key==='script'&&!cast?'先指定一个人选，再复制写稿指令':tip;
-  return '<button type="button" data-ref-command="'+key+'" title="'+esc(hint)+'">'+label+'</button>';
- }).join('');
+ const {body,cast,authorCast,recast,outdated,mode,version}=refStage(cur);
  const options=[...new Set([cur.match?.character,authorCast,...(db.roles||[]).map(o=>o.name)].filter(Boolean))];
  const editor='<form id="refCastForm" hidden><input id="refCastInput" aria-label="指定翻拍角色" maxlength="180" autocomplete="off" list="refCastOptions" placeholder="输入角色名，或选择本地角色">'+
   '<datalist id="refCastOptions">'+options.map(name=>'<option value="'+esc(name)+'"></option>').join('')+'</datalist>'+
@@ -73,17 +70,15 @@ function refCreativePanel(cur){
  const current='<div id="refCastLine"><span class="refCastLabel">人选</span><strong title="'+esc(cast)+'">'+esc(cast||'尚未确定')+'</strong>'+
   '<button type="button" class="plain" id="refCastEdit" aria-controls="refCastForm">'+(cast?'更换':'我已有人选')+'</button></div>';
  const helper=outdated&&!recast?'对应的制作任务已更新，请先同步最新翻拍稿。':recast?'人选已更换。新稿写回后，就可以按新角色制作。':
-  cast?'选好人了。把写稿指令发给 Agent，双语翻拍稿会写回这里。':'把选角指令发给 Agent，按参考片的关系和动作，从站内找合适的角色。';
+  cast?'Agent 会按选定的角色写回双语脚本，等你审核。':'Agent 会参考站内数据和人物关系选角，写回双语脚本，等你审核。';
  const draftInfo=mode==='approve'?'':'<p class="refHint">'+helper+'</p>';
  const paragraphs=refParagraphs(cur).map(p=>'<p lang="'+(/[\u3400-\u9fff]/.test(p)?'zh-CN':'en')+'">'+esc(p)+'</p>').join('');
- const text=mode==='approve'?RefBB.header(cur,paragraphs,version):body?'<div class="refPromptHead"><h3>翻拍提示词</h3><span class="refDraftVersion">V'+version+'</span>'+
-  '<button type="button" id="refSize" aria-label="调整提示词字号" title="调整字号">Aa</button>'+
-  '<button type="button" id="copyRefPrompt" title="只复制下方翻拍正文，不附加指令或建议">'+icon('copy')+'复制原文</button></div>'+
-  '<div class="refPromptText">'+paragraphs+'</div>':'';
+ const text=body?'<div class="refPromptHead"><h3>翻拍脚本</h3><span class="refDraftVersion">V'+version+'</span>'+
+  '<button type="button" id="refSize" aria-label="调整脚本字号" title="调整字号">Aa</button>'+
+  '<button type="button" id="copyRefPrompt" title="只复制下方翻拍正文，不附加指令或意见">'+icon('copy')+'复制纯脚本</button></div>'+
+  '<div id="refBriefBody" class="refPromptText">'+paragraphs+'</div>':'';
  const shown=(recast||outdated)&&text?'<details class="refEarlier"><summary>查看旧稿'+(authorCast?' · '+esc(authorCast):'')+'</summary>'+text+'</details>':text;
- return '<div class="refCommands" role="group" aria-label="复制给 Agent"><span>复制给 Agent</span>'+actions+'</div>'+
-  '<div class="refCast">'+current+editor+draftInfo+'</div>'+
-  (typeof RefImages==='undefined'?'':RefImages.panel(cur.id,cast))+shown;
+ return '<div class="refCast">'+current+editor+draftInfo+'</div>'+RefFrames.markup(cur)+shown;
 }
 function refName(x){
  if(x.competitor==='本地导入')return x.title;
@@ -103,8 +98,9 @@ function refCard(x,activity,selected,n){
 function refProductionDetail(cur,activity,choices=[cur],historical=false){
  const {films,clips}=activity;
  const m=cur.match||{},stage=refStage(cur).mode;
- const primary=stage==='approve'?'<button type="button" class="accent" id="refPrimary" title="复用原片直接剪。补拍先审首尾帧，多镜先询问是否分窗。">'+icon('copy')+'复制整片制作指令</button>':
-  '<button type="button" class="accent" id="refPrimary" data-ref-command="'+stage+'" title="'+esc(refCommands[stage][2])+'">'+icon('copy')+refCommands[stage][1]+'</button>';
+ const [label,hint]=refCommands[stage];
+ const primary='<button type="button" class="accent" id="refPrimary" title="'+esc(hint)+'">'+icon('copy')+label+'</button>';
+ const images=typeof RefImages==='undefined'?'':RefImages.panel(cur.id,refStage(cur).cast);
  const links=films.length?'<span id="refLinked"></span>':clips.length?
   (clips.length>1?'<select id="refVersion" aria-label="选择关联原片版本">'+clips.map((v,i)=>'<option value="'+i+'">'+esc(v.name||v.label||v.file)+'</option>').join('')+'</select>':'')+
    '<button type="button" id="refHistory">查看原片'+icon('refVisit')+'</button>':'';
@@ -117,12 +113,15 @@ function refProductionDetail(cur,activity,choices=[cur],historical=false){
   choices.map((s,i)=>'<option value="'+esc(s.id)+'" '+(s===cur?'selected':'')+'>'+(i+1)+' · '+esc(ProductionModel.short(s.title)||s.id)+'</option>').join('')+'</select></label>';
  return '<div id="refInfo" class="filmInfo"><div class="refTitle"><h2 title="'+esc(cur.title)+'">'+esc(refName(cur))+'</h2><span id="refIndex" aria-live="polite"></span></div>'+picker+
   refCreativePanel(cur)+
-  '<div class="refRead">'+(stage==='approve'?'<details id="refProductionPreview"><summary>查看给 GPT 的整片制作指令</summary><div id="refProductionText"></div></details>':'')+(story?'<details><summary>开场与剧情</summary>'+story+'</details>':'')+
+  '<div class="refRead">'+(stage==='approve'?RefBB.panel(cur):'')+
+  (images?'<details class="refImagePanel"><summary>角色参考图与位置</summary>'+images+'</details>':'')+
+  '<details id="refProductionPreview"><summary>完整指令预览</summary><div id="refProductionText"></div></details>'+
+  (story?'<details><summary>开场与剧情</summary>'+story+'</details>':'')+
   (research?'<details><summary>参考拆解</summary><dl>'+research+'</dl></details>':'')+'</div></div>'+
-  '<div class="refActions"><textarea id="refNoteInput" aria-label="参考建议" hidden rows="3" placeholder="写下想保留或调整的细节，复制给 Agent 时会带上…">'+esc(cur.notes||'')+'</textarea>'+
+  '<div class="refActions"><textarea id="refNoteInput" aria-label="参考意见" hidden rows="3" placeholder="写下想保留或调整的细节，复制给 Agent 时会带上…">'+esc(cur.notes||'')+'</textarea>'+
   '<div class="refActionRow"><button type="button" id="refWrite" aria-expanded="false" aria-controls="refNoteInput">'+icon('refEdit')+
-  '<span>'+(cur.notes?.trim()?'编辑建议':'写建议')+'</span></button>'+
-  (stage==='approve'?'<span class="refAutoHint">补拍先审首尾帧</span>':'')+primary+'</div>'+(stage==='approve'?RefBB.footer():'')+'</div>'+
+  '<span>'+(cur.notes?.trim()?'编辑意见':'提意见')+'</span></button>'+
+  (stage==='approve'?'<span class="refAutoHint">补拍先审首尾帧</span>':'')+primary+'</div></div>'+
   (links?'<div class="refLinks">'+links+'</div>':'');
 }
 function refPlayer(cur){
@@ -165,7 +164,7 @@ function renderRefs(){
   '<button class="icon" id="refDismiss" aria-label="收起搜索" title="收起搜索">×</button></div>'+
   '<button type="button" id="refImport" aria-label="导入参考视频" title="导入参考视频 · 也可拖入本地文件">＋<span>导入参考视频</span></button><input type="file" id="refFile" accept=".mp4,.mov,.m4v" multiple hidden>'+
   '<div id="refFilterBox" hidden></div><div class="refResults"><span id="refCount" aria-live="polite"></span><button class="plain" id="refClear" hidden>清空</button></div>'+
-  '<div class="refList"></div></aside><div class="refPlayerHost"></div><aside class="refReader" aria-label="审阅翻拍提示词"></aside>';
+  '<div class="refList"></div></aside><div class="refPlayerHost"></div><aside class="refReader" aria-label="审阅翻拍脚本"></aside>';
  const nav=root.querySelector('.refNav'),listEl=nav.querySelector('.refList'),host=root.querySelector('.refPlayerHost'),reader=root.querySelector('.refReader');
  const search=$('refSearch'),filters=$('refFilterBox'),find=$('refFind'),filter=$('refFilter');
  let playerRef=null;
@@ -204,6 +203,11 @@ function renderRefs(){
   if(cur)focusRef=cur.id;
   const loc=new URL(location.href);
   if(!cur||loc.searchParams.has('ref')&&loc.searchParams.get('ref')!==cur.id||refStage(cur).mode!=='approve')loc.searchParams.delete('bb');
+  if(loc.searchParams.has('frame')){
+   const target=loc.searchParams.get('frame');
+   if(!cur||loc.searchParams.has('ref')&&loc.searchParams.get('ref')!==cur.id||!RefFrames.find(RefFrames.pairs(cur),target))loc.searchParams.delete('frame');
+   else loc.searchParams.delete('bb');
+  }
   if(cur)loc.searchParams.set('ref',cur.id);else loc.searchParams.delete('ref');
   if(loc.href!==location.href)history.replaceState(history.state,'',loc);
   const filteredBy=[refAudience,refStatus,refComp,refCat].some(v=>v!=='全部');
@@ -248,6 +252,14 @@ function renderRefs(){
   if($('refBack'))$('refBack').onclick=()=>choose(owner.get(cur).id);
   if(films.length)Production.linkFilms($('refLinked'),films);
   else if(clips.length)$('refHistory').onclick=()=>Production.raw(clips[Number($('refVersion')?.value||0)]);
+  const preview=$('refProductionPreview');
+  function previewCommand(){
+   if(!preview.open)return;
+   const mode=refStage(cur).mode;
+   const request=mode==='approve'?RefBB.production(cur):{text:refPromptFor(cur,mode)};
+   $('refProductionText').textContent=request?.problem||request?.text||'请先核对当前稿件';
+  }
+  preview.ontoggle=previewCommand;
   const note=$('refNoteInput'),write=$('refWrite');
   write.onclick=()=>{
    note.hidden=!note.hidden;
@@ -256,8 +268,8 @@ function renderRefs(){
   };
   note.oninput=()=>{
    cur.notes=note.value;
-   if($('refProductionPreview')?.open)$('refProductionPreview').ontoggle();
-   write.querySelector('span').textContent=cur.notes.trim()?'编辑建议':'写建议';
+   previewCommand();
+   write.querySelector('span').textContent=cur.notes.trim()?'编辑意见':'提意见';
    save();
   };
   setSize(size);
@@ -266,7 +278,7 @@ function renderRefs(){
    try{localStorage.setItem('refTextSize',size)}catch{}
   };
   const original=$('copyRefPrompt');
-  if(original)original.onclick=()=>copyText(refPromptFor(cur),'已复制翻拍原文');
+  if(original)original.onclick=()=>copyText(refPromptFor(cur),'已复制纯脚本');
   const form=$('refCastForm'),input=$('refCastInput'),line=$('refCastLine'),edit=$('refCastEdit');
   function editCast(open){
    form.hidden=!open;line.hidden=open;
@@ -293,6 +305,8 @@ function renderRefs(){
     return;
    }
    if(tab!=='refs'||!form.isConnected)return;
+   const loc=new URL(location.href);
+   if(loc.searchParams.has('bb')||loc.searchParams.has('frame')){loc.searchParams.delete('bb');loc.searchParams.delete('frame');history.replaceState(history.state,'',loc)}
    indexed.set(cur,searchTerms(cur));
    // Rebuild only this brief. Keep the current film, timecode and selection.
    host.querySelector('.refLinks')?.remove();
@@ -304,16 +318,15 @@ function renderRefs(){
    bindReader(cur);
    toast('已选定 '+name);
   };
-  RefBB.bind(cur);
-  reader.querySelectorAll('[data-ref-command]').forEach(button=>button.onclick=()=>{
-   const key=button.dataset.refCommand;
+  const showFrame=RefFrames.bind(cur,previewCommand);
+  if(refStage(cur).mode==='approve')return RefBB.bind(cur,previewCommand,showFrame);
+  $('refPrimary').onclick=()=>{
    if(!form.hidden){input.focus();return toast('先选定人选，或取消更换')}
-   if(key==='script'&&!refStage(cur).cast)return editCast(true);
    if(!StudioPrompts.ready())return;
-   const text=refPromptFor(cur,key);
+   const mode=refStage(cur).mode,text=refPromptFor(cur,mode);
    if(!text)return toast('请先核对当前稿件和人选');
-   copyText(text,'已'+refCommands[key][1]+'，粘贴到 Agent 对话后发送');
-  });
+   copyText(text,mode==='castScript'?'已复制选角写稿指令，粘贴给 Agent 即可':'已复制写稿指令，粘贴给 Agent 即可');
+  };
  }
  function expand(on){
   nav.classList.toggle('expanded',on);

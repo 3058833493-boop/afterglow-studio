@@ -11,10 +11,22 @@ from collections import defaultdict
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from production_task import WORKSPACE as ROOT, checked
+from production_task import WORKSPACE as ROOT, checked, reference_entries
 DATA = ROOT / 'data'
 LEDGER = ROOT / 'public' / 'review-receipts.json'
 TOKEN = re.compile(r'([A-Za-z0-9_-]{1,120})-[0-9a-f]{8}')
+
+
+def frame_owners(db):
+    """Mirror FrameReview.owners without adding virtual roles to the project."""
+    for ref in reference_entries(db):
+        if ref.get('frameNotes'):
+            yield {'id': 'frame:' + ref['id'], 'notes': ref['frameNotes']}
+
+
+def is_pending(owner, note, ledger):
+    key = token_for(owner, note)
+    return not note.get('done') and key not in ledger and note.get('manualReceipt') != key
 
 
 def token_for(role, note):
@@ -73,7 +85,7 @@ def acknowledge(tokens, dry_run):
     with nullcontext() if dry_run else locked():
         db = json.loads((DATA / 'studio.json').read_text(encoding='utf-8'))
         notes = defaultdict(list)
-        for role in db['roles']:
+        for role in [*db['roles'], *frame_owners(db)]:
             for note in role.get('notes', []):
                 notes[note.get('id')].append((role, note))
         entries = json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}

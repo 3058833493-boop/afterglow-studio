@@ -42,16 +42,23 @@ body[data-tab=library] #library:not([hidden]):has(.deskStage){
 .railHead{justify-content:space-between;height:28px;margin-bottom:10px}
 .railHead h2{font-weight:620;color:#f4f5f6;font-size:16px;display:flex;align-items:center;gap:8px}
 .railHead h2 small,.reviewHeading h3 small{font:500 11px/18px -apple-system,sans-serif;font-variant-numeric:tabular-nums;color:#b6b8c1;letter-spacing:0;background:#292a2e;min-width:19px;text-align:center;border-radius:5px;padding:0 5px;margin:0}
-#packMenu{position:relative}
-#packMenu summary{list-style:none;display:flex;align-items:center;cursor:pointer}
-#packMenu summary::-webkit-details-marker{display:none}
-#packMenu summary{color:#bdc0c9;gap:5px;font-size:12px;padding:4px 6px;border-radius:6px;margin-right:-5px}
-#packMenu svg{width:15px;height:15px}
-#packMenu summary i:last-child svg{width:12px}
-#packMenu[open] summary,#packMenu summary:hover{background:#303136;color:white}
-#packs{position:absolute;right:0;top:calc(100% + 6px);width:192px;z-index:5;border:1px solid #414248;border-radius:10px;background:#24252a;padding:5px;box-shadow:0 12px 28px #0006}
-#packs a,#packs button{font-size:13px;justify-content:flex-start}
-#packs small{margin-left:auto;font-variant-numeric:tabular-nums}
+#packMenu,#fileMenu{position:relative;flex:none}
+#packMenu summary,#fileMenu summary{list-style:none;display:flex;align-items:center;cursor:pointer;color:#c3c5ce;border-radius:6px}
+#packMenu summary::-webkit-details-marker,#fileMenu summary::-webkit-details-marker{display:none}
+#packMenu>summary{gap:5px;font-size:12px;padding:5px 6px;margin-right:-5px}
+#packMenu svg,#fileMenu svg{width:15px;height:15px}
+#packMenu summary i:last-child svg{width:12px;height:12px}
+#packMenu details[open]>summary i,#packMenu[open]>summary i:last-child{transform:rotate(180deg)}
+#packMenu[open]>summary,#packMenu summary:hover,#fileMenu[open]>summary,#fileMenu summary:hover{background:#303136;color:white}
+#packs,#fileMenu>div{position:absolute;right:0;z-index:12;border:1px solid #414248;border-radius:10px;background:#24252a;padding:5px;box-shadow:0 12px 28px #0006}
+#packs{top:calc(100% + 6px);width:200px}
+#packs :is(a,button),#fileMenu button,#morePacks summary{display:flex;align-items:center;gap:8px;justify-content:flex-start;font-size:13px;line-height:20px;padding:8px 10px;width:100%;background:transparent;border:0;text-decoration:none;border-radius:6px;white-space:nowrap;color:#eeeef2}
+#packs :is(a,button:enabled):hover,#fileMenu button:hover,#morePacks summary:hover{background:#ffffff10;color:#fff}
+#packs small{margin-left:auto;color:#bcbfc9;font-variant-numeric:tabular-nums}
+#packs button:disabled{opacity:.45;cursor:default}
+#morePacks{border-top:1px solid #ffffff14;margin-top:4px;padding-top:4px}
+#morePacks summary{justify-content:space-between;font-size:12px;color:#b1b4bc}
+#morePacks a{font-size:12px}
 .deskSearch{background:#101114;border:1px solid #2c2e34;color:#91949e;height:34px;border-radius:7px;padding:0 9px;gap:8px}
 .deskSearch:focus-within{border-color:#92664e}
 .deskSearch svg{width:15px;height:15px}
@@ -61,6 +68,7 @@ body[data-tab=library] #library:not([hidden]):has(.deskStage){
 .deskSearch:has(input:not(:placeholder-shown)) kbd{display:none}
 #deskFilters{margin-inline:0;justify-content:space-between;padding:0 var(--pad-x);border-bottom:1px solid #ffffff0c}
 #deskFilters button{padding:0;height:43px;border:0;border-radius:0;position:relative;background:none;color:#acafb9;font-size:12px;gap:4px}
+#deskFilters [data-film-filter=drop]:before{content:'';width:1px;height:12px;background:#ffffff21;margin-right:clamp(1px,.4vw,7px)}
 #deskFilters small{font-size:11px;color:inherit;opacity:.78;font-variant-numeric:tabular-nums}
 #deskFilters button:hover{color:white}
 #deskFilters button[aria-pressed=true]{color:var(--hot);font-weight:550}
@@ -154,8 +162,7 @@ body[data-tab=library] #library:not([hidden]):has(.deskStage){
 #takeTools #bulkAll{margin-left:-5px;min-width:0}
 #takeTools #clearFolder{min-width:0;margin-left:3px;font-size:11px;line-height:15px;padding:3px 5px;background:#ffffff08}
 #takeTools #clearFolder svg{width:12px;height:12px}
-#takeTools :is(b,#multiStart){flex:none}
-#takeTools #multiStart{white-space:nowrap}
+#takeTools b{flex:none}
 .sortShelf:has([aria-expanded=true]) + #takeTools .scopeName,
 .sortShelf:has([aria-expanded=false]) + #takeTools .scopeClear{display:none}
 #takeTools #clearFolder span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -324,12 +331,15 @@ body[data-tab=library] #library:not([hidden]):has(.deskStage){
 .auditPost small{font-size:12px;color:#b1b4bf}
 .auditPost p{white-space:pre-wrap;color:#e1e1e9}
 #content img.auditVideo{object-fit:contain}
-.exportTray{border-top:1px solid var(--rule);padding:13px var(--gutter);display:flex;align-items:center;justify-content:space-between;gap:8px}
-.exportTray>*{color:#d6d8e2;font-size:12px;padding:6px 0;gap:6px;line-height:19px}
-.exportTray svg{height:15px;width:15px}
-.exportTray button:hover{color:white;background:none}
-.exportTray a{padding-inline:16px;border-radius:7px;background:#e7e7eb;color:#18191c;font-weight:580}
-.exportTray a:hover{background:white;color:#27272b}
+.exportTray{border-top:1px solid var(--rule);padding:13px var(--gutter);display:flex;align-items:center;gap:8px}
+#exportFinal,#fileMenu>summary{display:flex;align-items:center;justify-content:center;height:36px;border-radius:7px}
+#exportFinal{flex:1;gap:7px;background:#e7e7eb;color:#18191c;font-size:13px;font-weight:580}
+#exportFinal:hover{background:white;color:#27272b}
+#exportFinal svg{height:16px;width:16px}
+#fileMenu>summary{width:36px;border:1px solid #ffffff1c}
+#fileMenu>summary svg{width:19px;height:19px;stroke-width:3.3}
+#fileMenu>div{bottom:calc(100% + 7px);min-width:136px}
+
 .auditVideo{display:block;height:65dvh;max-width:100%;margin:10px auto}
 
 /* Side sheets keep the portrait at full available height on narrow windows. */

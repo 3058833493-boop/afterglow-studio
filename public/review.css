@@ -157,3 +157,43 @@ header #notes{background:#302824;color:#ffc19e;border-color:#654636}header #note
 .filmView>.previewStart{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#111216db;color:white;border:1px solid #ffffff38;font-size:12px;gap:5px;border-radius:7px;padding:7px 12px}
 .filmView>.previewStart:hover{background:#26272b}
 .filmView>.previewStart svg{width:13px;height:13px;fill:currentColor}
+
+/* Character footage — the rail and right-hand controls share each take's verdict. */
+#library .rawBrowser{gap:9px!important;align-items:stretch}
+.rawBrowser h2{align-items:baseline}
+.rawFilters{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.rawFilters :is(input,select){padding:6px 8px;font-size:13px;min-height:34px}
+#rawStates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:#111214;border-radius:8px;padding:3px}
+#rawStates button{display:grid;justify-content:center;gap:1px;line-height:16px;font-size:12px;padding:3px 0;border-radius:6px}
+#rawStates small{font-size:11px;font-variant-numeric:tabular-nums}
+#rawStates button[aria-pressed=true]{background:#38302b;color:var(--hot)}
+#rawStates button[aria-pressed=true] small{color:inherit}
+#library #rawList{gap:6px!important;scrollbar-width:thin}
+#rawList .rawOwner{display:flex;align-items:center;gap:5px;padding:12px 1px 1px}
+#rawList .rawOwner:first-child{padding-top:3px}
+#rawList .rawOwner b,#rawActions .rawOrigin span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rawList .rawOwner small{margin-left:auto;flex:none;font-size:11px}
+#rawList .item{padding:6px;gap:8px;border-radius:8px}
+#rawList .item b{font-size:13px;font-weight:520}
+#rawList .item small{font-size:12px}
+#rawList .item img{width:36px!important}
+#rawList .rawMobileName{display:none}
+#rawList .rawEmpty{display:grid;place-items:center;gap:8px;color:var(--quiet);padding:24px 0;width:100%}
+#library .rawMark{color:#ecc18f}
+#library .rawMark.usable{color:#91dabb}
+#library .rawMark.retake{color:#ee9faa}
+#rawActions .rawHeading h2{overflow-wrap:anywhere}
+#rawActions .rawMark{flex:none;font-size:12px}
+#rawActions .rawOrigin{font-size:12px;color:var(--quiet);margin-top:5px}
+#rawActions .rawOrigin a{flex:none;color:var(--hot);padding:2px 0 2px 4px;gap:0}
+#rawActions .rawOrigin svg{width:14px;height:14px}
+#library #rawActions .decisionRow{margin:10px 0 12px}
+@media(max-width:615px){
+ #library .rawBrowser{gap:6px!important;flex:none}
+ .rawFilters{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+ #rawStates button{display:flex;gap:4px;padding:4px 0}
+ #library #rawList{flex:none}
+ #rawList .rawOwner{display:none}
+ #rawList .rawMobileName{display:inline}
+ #rawList .rawEmpty{padding:8px 0}
+}

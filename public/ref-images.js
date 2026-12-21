@@ -22,7 +22,8 @@ const RefImages=(()=>{
   const images=selected(id,cast);
   if(!images.length)return '';
   return '<section class="refIdentity" aria-label="角色参考图"><div class="refIdentityLinks">'+images.map(i=>
-   '<a href="'+url(i.file)+'" target="_blank" rel="noopener" title="workspace/media/'+esc(i.file)+'"><img src="'+url(i.file)+'" alt="">'+esc(i.label||'参考图')+' ↗</a>').join('')+'</div></section>';
+   '<a href="'+url(i.file)+'" target="_blank" rel="noopener" title="workspace/media/'+esc(i.file)+'"><img src="'+url(i.file)+'" alt="">'+esc(i.label||'参考图')+' ↗</a>').join('')+'</div>'+
+   images.map(i=>'<div>'+esc(i.label||'参考图')+' · workspace/media/'+esc(i.file)+'</div>').join('')+'</section>';
  }
  return {handoff,panel};
 })();

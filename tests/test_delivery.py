@@ -59,12 +59,25 @@ class DeliveryTests(unittest.TestCase):
                 plan.update(role="Subject", script="Opening shot", slots=[dict(id="S01", kind="video", seconds=2)])
                 (root / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
                 run("apply", task["taskId"], "plan.json", script=task_cli)
-                raw = run("raw", root / "raw.mp4", "--title", "Scene", "--task", task["taskId"], "--slot", "S01")
+                raw = run("raw", root / "raw.mp4", "--title", "Scene", "--task", task["taskId"], "--slot", "S01",
+                          "--character-id", "subject-07")
                 updated = run("brief", task["taskId"], script=task_cli)
                 self.assertEqual(updated["manifest"]["status"], "ready_to_edit")
+                self.assertEqual(updated["candidates"][0]["characterId"], "subject-07")
                 self.assertEqual(updated["task"]["slots"][0]["file"], Path(raw["file"]).name)
                 final = ["final", root / "final.mp4", "--title", "Scene · V1",
                          "--task", task["taskId"], "--clip", raw["id"], "--end-sec", "2"]
+                datafile = work / "data/studio.json"
+                pending = json.loads(datafile.read_text())
+                self.assertEqual(pending["roles"][0]["characterId"], "subject-07")
+                self.assertEqual(pending["roles"][0]["name"], "Subject")
+                clip = pending["roles"][0]["clips"][0]
+                self.assertEqual(clip["rawReview"], "pending")
+                clip["rawReview"] = "retake"
+                datafile.write_text(json.dumps(pending))
+                run(*final, fails=True)
+                clip.update(rawReview="usable", approved=True)
+                datafile.write_text(json.dumps(pending))
                 result = run(*final)
                 self.assertTrue((work / "public" / ("thumb-" + result["id"] + ".jpg")).is_file())
                 state = (work / "data/studio.json").read_bytes()
@@ -80,6 +93,23 @@ class DeliveryTests(unittest.TestCase):
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)
+
+
+class RawGroupingTests(unittest.TestCase):
+    def test_matches_only_verified_ids(self):
+        sys.path.insert(0, str(ROOT))
+        try:
+            from deliver import raw_owner
+        finally:
+            sys.path.pop(0)
+        state = {"roles": [{"id": "local", "name": "Same name"}]}
+        args = {"characterId": "42"}
+        owner = raw_owner(state, args, "a", "Same name", "a.jpg", None)
+        self.assertEqual(len(state["roles"]), 2)
+        self.assertIs(owner, raw_owner(state, args, "b", "Other shot", "b.jpg", None))
+        for role, cid in (("local", "42"), (owner["id"], "72"), ("local", "invalid/id")):
+            with self.assertRaises(ValueError):
+                raw_owner(state, {"role": role, "characterId": cid}, "c", "Same name", "c.jpg", None)
 
 
 if __name__ == "__main__":

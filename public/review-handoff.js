@@ -53,6 +53,7 @@ const ReviewHandoff=(()=>{
   async function copy(who){
     if(!StudioPrompts.ready())return;
     if(!await sync())return toast('无法核对交接记录，请稍后重试');
+    if(Endings.busy)return toast('正在保存片尾意见，请稍后再复制');
     const entries=list(who,'pending');
     if(!entries.length)return toast('没有待发意见');
     const content=formatBatch(who)+instruction(entries);
@@ -66,12 +67,19 @@ const ReviewHandoff=(()=>{
       if(input&&!input.isConnected)return;
       const text=buildFilmRevisionPrompt(owner,null,items,true,take,input);
       if(!text)return toast(items.length?'本版意见已交接，没有新的待发意见':'请先写下本版修改意见');
-      return copyText(text,input?.value.trim()?'已复制本版改稿，含未保存的草稿':'已复制本版改稿');
+      const review=items.filter(n=>owner.notes.includes(n)&&pending(owner,n)).map(n=>({o:owner,n}));
+      return copyText(text+instruction(review),input?.value.trim()?'已复制本版改稿，含未保存的草稿':'已复制本版改稿');
     }
-    const queue=items.filter(n=>pending(owner,n));
-    if(items.length&&!queue.length&&!Endings.textFor(e))return toast('本版意见已交接，没有新的待发意见');
+    if(Endings.busy)return toast('正在保存片尾意见，请稍后再复制');
+    const queue=items.filter(n=>owner.notes.includes(n)&&n.output===e.id&&(!n.file||n.file===e.file)&&pending(owner,n));
+    if(items.length&&!queue.length)return toast('本版意见已交接，没有新的待发意见');
     const content=buildFilmRevisionPrompt(owner,e,queue,false,take);
     await copyText(content+instruction(queue.map(n=>({o:owner,n}))));
+  }
+  function canReopen(o,n){
+    if(!n.endingRequest||!o.notes.some(other=>other!==n&&other.output===n.output&&other.endingRequest&&pending(o,other)))return true;
+    toast('本版已有待发片尾，请先修改或撤销现有选款');
+    return false;
   }
   function renew(n){
     n.receiptVersion=uuid();
@@ -79,18 +87,24 @@ const ReviewHandoff=(()=>{
   }
   async function apply(o,n,change){
     const before={...n};
-    change();save();
+    const key=n.frameRequest?.key,approval=key&&o.ref?.frameReviews?.[key];
+    change();
+    if(approval&&!n.done)delete o.ref.frameReviews[key];
+    save();
     try{await flush()}catch{
       for(const k of ['manualReceipt','receiptVersion'])if(!(k in before))delete n[k];
+      if(approval)o.ref.frameReviews[key]=approval;
       Object.assign(n,before);return;
     }
     noteBadge();refreshFilmNotes();
+    if(key&&tab==='refs'&&focusRef===n.frameRequest.refId) switchTab('refs',false);
     if(dlg.open&&current)render(current.who,current.scope);
   }
   // Keep the original ticket, file and receipt intact. Only shorten the visible caption.
   function ticketVersion(o,n){
     const name=(o.name||'').trim().toLowerCase();
-    const label=String(n.version||clipTag(o,n.shot)).trim();
+    const exportItem=n.output&&db.exports.find(e=>e.id===n.output&&e.role===o.id&&e.file===n.file);
+    const label=String(exportItem?ReviewFolders.filmName(exportItem):n.version||clipTag(o,n.shot)).trim();
     if(!name)return label;
     return label.split(/\s*[·｜|]\s*/).map(part=>{
       if(part.toLowerCase()===name)return '';
@@ -103,14 +117,15 @@ const ReviewHandoff=(()=>{
     current={who,scope};
     const filtered=list(who,scope);
     const entries=filtered.map(({o,n},ix)=>
-      '<div class="reviewTicket"><div class="row"><span class="stageTag '+feedbackStage(n)+'">'+stageName[feedbackStage(n)]+'</span><b>'+esc(o.name)+'</b><span class="small">'+esc(ticketVersion(o,n))+'</span><button class="plain toMoment" data-seek-ticket="'+ix+'">'+fmt(n.time)+' ↗</button></div>'+
+      '<div class="reviewTicket"><div class="row"><span class="stageTag '+feedbackStage(n)+'">'+stageName[feedbackStage(n)]+'</span><b>'+esc(o.name)+'</b><span class="small">'+esc(ticketVersion(o,n))+'</span><button class="plain toMoment" data-seek-ticket="'+ix+'">'+(n.frameRequest?'查看帧':fmt(n.time))+' ↗</button></div>'+
       '<p class="ticketText">'+esc(n.text)+'</p><div class="ticketTools"><span class="small">'+(n.file?esc(n.file):'#'+esc(n.id))+'</span><button class="plain" data-edit-note="'+ix+'">编辑</button>'+
+      (n.endingRequest&&scope==='pending'?'<button class="plain" data-remove-tail="'+ix+'">删除片尾意见</button>':'')+
       (n.done?'':'<button class="ghost sm" data-deliver="'+ix+'">'+(scope==='sent'?'退回待发':'标为已交接')+'</button>')+
       '<button class="ghost sm" data-resolve="'+ix+'">'+(n.done?'重新打开':'标为完成')+'</button></div></div>'
     ).join('');
     const counts=Object.keys(labels).map(s=>'<button aria-pressed="'+(scope===s)+'" class="'+(scope===s?'ghost':'')+'" data-status="'+s+'" id="'+s+'">'+labels[s]+' '+list(who,s).length+'</button>').join('');
     openReview('意见汇总',
-      '<div class="row between reviewHead"><div class="row">'+counts+'</div><select id="roleFilter" aria-label="按项目筛选"><option value="all">全部项目</option>'+db.roles.map(x=>'<option value="'+esc(x.id)+'" '+(who===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'+
+      '<div class="row between reviewHead"><div class="row">'+counts+'</div><select id="roleFilter" aria-label="按项目筛选"><option value="all">全部项目</option>'+feedbackOwners().map(x=>'<option value="'+esc(x.id)+'" '+(who===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'+
       '<div id="tickets">'+(entries||'<div class="empty">暂无'+labels[scope]+'意见。</div>')+'</div>'+
       (scope==='pending'?'<div class="reviewFoot"><p class="tip">'+(known?'Agent 签收后自动移至「已交接」':'正在核对交接记录')+'</p><button id="dispatch" class="accent" '+(!filtered.length?'disabled':'')+'>'+icon('copy')+'复制给 Agent（'+filtered.length+'）</button></div>':''),'reviewModal');
     const repaint=()=>render(who,scope);
@@ -118,12 +133,22 @@ const ReviewHandoff=(()=>{
     $('roleFilter').onchange=e=>render(e.target.value,scope);
     if($('dispatch'))$('dispatch').onclick=()=>copy(who);
     all('[data-deliver]').forEach(b=>b.onclick=()=>{
-      const {o,n}=filtered[b.dataset.deliver];b.disabled=true;
+      const {o,n}=filtered[b.dataset.deliver];
+      if(scope==='sent'&&!canReopen(o,n))return;
+      b.disabled=true;
       apply(o,n,()=>{if(scope==='sent')renew(n);else n.manualReceipt=token(o,n)}).finally(()=>b.disabled=false);
     });
     all('[data-resolve]').forEach(b=>b.onclick=()=>{
-      const {o,n}=filtered[b.dataset.resolve];b.disabled=true;
+      const {o,n}=filtered[b.dataset.resolve];
+      if(n.done&&!canReopen(o,n))return;
+      b.disabled=true;
       apply(o,n,()=>{n.done=!n.done;if(!n.done)renew(n)}).finally(()=>b.disabled=false);
+    });
+    all('[data-remove-tail]').forEach(b=>b.onclick=async()=>{
+      const {n}=filtered[b.dataset.removeTail];
+      b.disabled=true;
+      try{if(await Endings.remove(n)&&dlg.open&&$('tickets'))repaint()}
+      finally{b.disabled=false}
     });
     all('[data-edit-note]').forEach(b=>b.onclick=()=>{
       const {o,n}=filtered[b.dataset.editNote];
@@ -133,12 +158,24 @@ const ReviewHandoff=(()=>{
         const txt=$('editText').value.trim();
         if(!txt)return toast('意见不能为空');
         if(n.text===txt)return repaint();
+        if(!canReopen(o,n))return;
         const btn=$('doChange');btn.disabled=true;
-        apply(o,n,()=>{n.text=txt;n.dept=feedbackStage(n)==='raw'?'visual':grouping(txt);n.done=false;renew(n)}).finally(()=>btn.disabled=false);
+        apply(o,n,()=>{n.text=txt;n.dept=n.frameRequest?'visual':n.endingRequest?'tail':feedbackStage(n)==='raw'?'visual':grouping(txt);n.done=false;renew(n)}).finally(()=>btn.disabled=false);
       };
     });
     all('[data-seek-ticket]').forEach(b=>b.onclick=()=>{
       const {o,n}=filtered[b.dataset.seekTicket];dlg.close();
+      if(n.frameRequest){
+        const {refId,key}=n.frameRequest;
+        if(!focusReference(refId))return toast('找不到该意见对应的参考');
+        const link=new URL(location.href);
+        link.searchParams.delete('bb');link.searchParams.set('ref',refId);
+        const pair=FrameReview.pairs(o.ref).find(p=>p.key===key);
+        if(pair)link.searchParams.set('frame',key);else link.searchParams.delete('frame');
+        history.replaceState(history.state,'',link);switchTab('refs',false);
+        if(!pair)toast('该轮图片已更新，请按意见中的版本核对');
+        return;
+      }
       if(feedbackStage(n)==='raw'&&o.clips.some(c=>c.id===n.shot)){focusRawRole=o.id;focusRawId=n.shot;switchTab('raw',false)}
       else if(n.output){ReviewDesk.resetFilter();focusFinal=n.output;switchTab('library')}
       else return;
@@ -148,5 +185,5 @@ const ReviewHandoff=(()=>{
   function open(who,scope){$('finalVideo')?.pause();render(who,scope);sync()}
   window.addEventListener('focus',()=>{if(db)sync()});
   setInterval(()=>{if(!document.hidden&&dlg.open&&$('tickets'))sync()},3500);
-  return {pending,open,sync,token,copyFilm,renew,state};
+  return {pending,open,sync,token,copyFilm,renew,state,canReopen};
 })();

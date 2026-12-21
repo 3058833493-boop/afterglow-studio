@@ -1,4 +1,157 @@
 'use strict';
+// A frame review belongs to a particular take, even before it has a BB prompt.
+const RefFrames=(()=>{
+ const drafts=new Map();
+ function pairs(cur){
+  if(!cur||typeof window==='undefined'||!window.FrameReview)return [];
+  return window.FrameReview.pairs(cur).filter(p=>p.firstFrame||p.lastFrame);
+ }
+ function find(list,id){
+  if(!id)return;
+  const matches=list.filter(p=>p.shotId===id);
+  return list.find(p=>p.key===id)||(matches.length===1?matches[0]:undefined);
+ }
+ const incomplete=p=>p.partial||!p.firstFrame||!p.lastFrame;
+ const reviewable=p=>!p.historical&&!p.approved&&!p.pending&&!incomplete(p);
+ const status=p=>p.historical?(p.pending?'历史帧 · 已提意见':'历史帧'):p.pending?'待修改':incomplete(p)?'待补帧':p.approved?'本轮已确认':'待确认';
+ const version=p=>/^\d+$/.test(p.version)?'V'+p.version:p.version;
+ const label=p=>[p.shotId,version(p)].filter(Boolean).join(' · ');
+ function choose(list,id){
+  return find(list,id)||list.find(reviewable)||list.find(p=>!p.historical&&!p.approved)||list.find(p=>!p.historical)||list[0];
+ }
+ function markup(cur){
+  const list=pairs(cur);
+  if(!list.length)return '';
+  const id=new URL(location.href).searchParams.get('frame'),p=choose(list,id);
+  const open=!!find(list,id)||list.some(t=>!t.historical&&!t.approved);
+  return '<details id="frameReview"'+(open?' open':'')+'><summary>首尾帧审核 <span class="frTitle"></span><span class="frState" role="status"></span></summary>'+
+   '<div class="frBody" data-frame-key="'+esc(p.key)+'"></div></details>';
+ }
+ function content(list,p){
+  const item=(src,title)=>src?'<a href="'+esc(src)+'" target="_blank" rel="noopener" title="查看'+title+'大图"><img src="'+esc(src)+'" alt="'+esc(label(p))+' '+title+'"><span>'+title+' ↗</span></a>':
+   '<span class="frMissing">'+title+'待回填</span>';
+  const tabs=list.length<2?'':'<div class="frTabs" role="group" aria-label="选择审核镜头">'+list.map((t,i)=>
+   '<button type="button" data-select-frame="'+i+'" aria-pressed="'+(p===t)+'" title="'+esc([t.taskId,t.name,status(t)].filter(Boolean).join(' · '))+'">'+
+   esc(label(t))+'<small>'+status(t)+'</small></button>').join('')+'</div>';
+  const action=p.historical?'<span>历史帧仅供参考</span>':p.pending?'<span>已提意见，等待新一轮首尾帧</span>':incomplete(p)?'<span>两张图齐全后可确认</span>':
+   p.approved?'<button type="button" data-frame-action="revoke">撤回确认</button>':
+   '<button type="button" data-frame-action="confirm" disabled>确认本镜首尾帧</button>';
+  return tabs+
+   '<div class="frShot" title="'+esc(p.taskId)+'">'+esc(p.name||p.shotId)+'</div>'+
+   '<div class="bbPair" aria-label="首尾帧预览">'+item(p.firstFrame,'首帧')+item(p.lastFrame,'尾帧')+'</div>'+
+   '<div class="frError" role="alert" hidden></div>'+
+   '<div class="frActions"><button type="button" data-frame-action="edit" aria-expanded="false" aria-controls="frameNote">'+
+   icon('refEdit')+'提意见</button>'+action+'</div>'+
+   '<form id="frameNote" hidden><textarea rows="2" aria-label="本镜首尾帧修改意见" placeholder="说明要改首帧、尾帧，或两张图之间的动作…" required></textarea>'+
+   '<div class="frActions"><button type="button" data-frame-action="cancel">取消</button>'+
+   '<button type="submit" disabled>保存到意见汇总</button></div></form>';
+ }
+ function bind(cur,onChange){
+  const panel=$('frameReview');
+  if(!panel)return;
+  const body=panel.querySelector('.frBody'),state=panel.querySelector('.frState');
+  const current=()=>body.dataset.frameKey;
+  let busy=false;
+  function locationFor(key){
+   const loc=new URL(location.href);
+   if(key){loc.searchParams.set('frame',key);loc.searchParams.delete('bb')}
+   else loc.searchParams.delete('frame');
+   if(loc.href!==location.href)history.replaceState(history.state,'',loc);
+  }
+  function draw(key){
+   const list=pairs(cur),p=choose(list,key);
+   if(!p){panel.hidden=true;locationFor('');return}
+   body.dataset.frameKey=p.key;body.dataset.task=p.taskId;body.dataset.shot=p.shotId;
+   panel.querySelector('.frTitle').textContent=label(p);
+   state.textContent=status(p);
+   state.classList.toggle('isApproved',!!p.approved&&!p.pending&&!p.historical);
+   body.innerHTML=content(list,p);
+   const q=selector=>body.querySelector(selector),button=name=>q('[data-frame-action="'+name+'"]');
+   const form=q('form'),input=q('textarea'),submit=q('[type=submit]'),edit=button('edit'),confirm=button('confirm');
+   const storageKey=JSON.stringify([cur.id,p.key]),warning=q('.frError');
+   const pictures=[...body.querySelectorAll('img')];
+   const loaded=img=>img.complete&&img.naturalWidth>0;
+   function update(){
+    const failed=pictures.some(img=>img.complete&&!img.naturalWidth);
+    warning.hidden=!failed;
+    warning.textContent=failed?'图片未能加载，请核对文件后刷新。':'';
+    if(confirm)confirm.disabled=busy||!form.hidden||pictures.length!==2||!pictures.every(loaded);
+    submit.disabled=busy||!input.value.trim();
+   }
+   pictures.forEach(img=>{img.onload=img.onerror=update});
+   function editing(show){
+    form.hidden=!show;
+    edit.setAttribute('aria-expanded',String(show));
+    if(show){
+     input.value=drafts.get(storageKey)||'';
+     input.focus();
+    }
+    update();
+   }
+   edit.onclick=()=>editing(form.hidden);
+   button('cancel').onclick=()=>{drafts.delete(storageKey);input.value='';editing(false);edit.focus()};
+   input.oninput=()=>{drafts.set(storageKey,input.value);update()};
+   input.onkeydown=e=>{
+    if(e.isComposing)return;
+    if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!submit.disabled)form.requestSubmit()}
+    if(e.key==='Escape'){e.preventDefault();editing(false);edit.focus()}
+   };
+   async function saveAction(action){
+    if(busy||!body.isConnected||current()!==p.key)return;
+    if(action==='confirm'&&(!confirm||confirm.disabled)||action==='request'&&!input.value.trim())return;
+    busy=true;
+    body.setAttribute('aria-busy','true');
+    body.querySelectorAll('button,textarea').forEach(b=>b.disabled=true);
+    let ok=false;
+    try{
+     const api=window.FrameReview;
+     ok=action==='request'?await api.request(cur,p.key,input.value.trim()):await api[action](cur,p.key);
+     if(ok&&action==='request')drafts.delete(storageKey);
+    }catch{toast('无法保存首尾帧审核，请检查工作台连接')}
+    finally{
+     busy=false;
+     if(body.isConnected){
+      body.removeAttribute('aria-busy');
+      draw(p.key);
+      if(ok)onChange();
+     }
+    }
+   }
+   form.onsubmit=e=>{e.preventDefault();saveAction('request')};
+   if(confirm)confirm.onclick=()=>saveAction('confirm');
+   if(button('revoke'))button('revoke').onclick=()=>saveAction('revoke');
+   body.querySelectorAll('[data-select-frame]').forEach(el=>el.onclick=()=>{
+    if(busy)return;
+    const key=list[Number(el.dataset.selectFrame)].key;
+    if(key!==current()){draw(key);locationFor(key)}
+   });
+   if(drafts.get(storageKey)){form.hidden=false;input.value=drafts.get(storageKey);edit.setAttribute('aria-expanded','true')}
+   update();
+  }
+  draw(current());
+  panel.ontoggle=()=>{if(panel.isConnected&&!panel.open)locationFor('')};
+  function show(key){
+   if(busy||!panel.isConnected)return;
+   if(key!==current())draw(key);
+   panel.open=true;
+   locationFor(current());
+   const info=$('refInfo');
+   info.scrollTop+=panel.getBoundingClientRect().top-info.getBoundingClientRect().top;
+  }
+  const loc=new URL(location.href);
+  if(loc.searchParams.has('frame'))show(current());
+  show.refresh=()=>{
+   const next=pairs(cur).find(p=>p.taskId===body.dataset.task&&p.shotId===body.dataset.shot);
+   if(!busy&&next&&next.key!==current()){
+    draw(next.key);
+    if(new URL(location.href).searchParams.has('frame'))locationFor(next.key);
+   }
+  };
+  return show;
+ }
+ return {markup,bind,pairs,find,content,choose};
+})();
+
 // The production request is built only from the English takes visible in this panel.
 // A reference video, a creative brief and an individual camera take are separate assets.
 const RefBB=(()=>{
@@ -61,7 +214,7 @@ const RefBB=(()=>{
    m.reuse?'按稿优先复用原片或录屏 / Reuse footage or screen recordings first':
    '按需补写缺镜的 BB 原片词 / Derive prompts only for missing shots';
   const text=[StudioPrompts.get('produce'),'参考 / Reference  '+meta,page.href,media,images,'翻拍定稿 / Approved brief\n'+body,
-    clean(cur.notes)?'创意建议 / Review notes\n'+clean(cur.notes):'',mode,...shots.map(shotText)].filter(Boolean).join('\n\n');
+    clean(cur.notes)?'参考意见 / Review notes\n'+clean(cur.notes):'',mode,...shots.map(shotText)].filter(Boolean).join('\n\n');
   return {text};
  }
  function shotText(s){
@@ -119,55 +272,48 @@ const RefBB=(()=>{
    shots.map((s,i)=>'<div><button type="button" data-copy-window="'+i+'">'+icon('copy')+'复制窗口 '+two(i)+'</button>'+
     '<details><summary>'+esc(s.name)+'</summary><p data-window-body="'+i+'"></p></details></div>').join('')+'</details>';
  }
- function header(cur,text,version){
-  const m=model(cur);
-  const count=m.shots.length;
-  return '<div class="bbTabs" role="group" aria-label="审阅内容">'+
-   '<button type="button" id="briefTab" aria-pressed="true" aria-controls="refBriefBody">翻拍提示词</button>'+
-   '<button type="button" id="bbTab" aria-pressed="false" aria-controls="bbContent">BB 原片词'+(count?' <small>'+count+'</small>':' <small>可选</small>')+'</button>'+
-   '<button type="button" id="refSize" aria-label="调整提示词字号">Aa</button>'+
-   '<button type="button" id="copyRefPrompt" title="仅复制中英文翻拍正文 · V'+version+'">'+icon('copy')+'复制原文</button></div>'+
-   '<div id="refBriefBody" class="refPromptText">'+text+'</div>'+
-   '<section id="bbContent" aria-label="BB 人物原片提示词" hidden></section>';
+ function panel(cur){
+  const count=model(cur).shots.length;
+  return '<details id="bbPanel"><summary id="bbTab">BB 原片词 <small>'+(count?count+' 镜':'可选')+'</small></summary>'+
+   '<section id="bbContent" aria-label="BB 人物原片提示词" hidden></section>'+
+   '<div id="bbProblem" hidden role="status"></div>'+
+   '<div class="refActionRow" id="bbFoot"><button class="plain" type="button" id="bbBack">返回脚本</button>'+
+   '<div id="bbSend"><select aria-label="生成范围" id="bbScope" hidden></select><button type="button" id="bbAgent"></button></div></div></details>';
  }
- function footer(){
-  return '<div class="refActionRow" id="bbFoot" hidden><button class="plain" type="button" id="bbBack">返回翻拍稿</button>'+
-   '<div id="bbSend"><select aria-label="生成范围" id="bbScope" hidden></select><button type="button" id="bbAgent" class="accent"></button></div></div>';
- }
- function bind(cur){
+ function bind(cur,reviewText,showFrame){
   const box=$('bbContent');
   if(!box)return;
   const m=model(cur),{shots,base}=m;
-  const tab=$('bbTab'),brief=$('briefTab'),back=$('bbBack'),info=$('refInfo'),foot=$('bbFoot'),agent=$('bbAgent'),scope=$('bbScope');
-  const normal=$('refPrimary').closest('.refActionRow'),note=$('refNoteInput');
+  const fold=$('bbPanel'),info=$('refInfo'),agent=$('bbAgent'),scope=$('bbScope');
   let index=0,open=false;
   const current=()=>shots[index];
   const chosen=()=>scope.value==='all'?shots:[current()];
   const head=s=>[s.name,s.seconds?s.seconds+'s':'',s.model].filter(Boolean).join(' · ');
   function setURL(){
    const loc=new URL(location.href);
-   if(open)loc.searchParams.set('bb',String(index+1));else loc.searchParams.delete('bb');
+   if(open){loc.searchParams.set('bb',String(index+1));loc.searchParams.delete('frame')}else loc.searchParams.delete('bb');
    if(loc.href!==location.href)history.replaceState(history.state,'',loc);
   }
-  const details=$('refProductionPreview');
-  function reviewText(){
-   if(!details.open)return;
-   const r=production(cur);
-   $('refProductionText').textContent=r?.problem||r?.text||'请先核对当前稿件';
+  function reveal(){
+   info.scrollTop+=fold.getBoundingClientRect().top-info.getBoundingClientRect().top;
   }
-  details.ontoggle=reviewText;
   function toggle(next){
-   if(next&&!$('refCastForm').hidden){$('refCastInput').focus();return toast('先选定人选，或取消更换')}
-   open=next;
-   tab.setAttribute('aria-pressed',String(open));brief.setAttribute('aria-pressed',String(!open));
-   info.classList.toggle('bbOpen',open);
-   $('refBriefBody').hidden=$('copyRefPrompt').hidden=normal.hidden=open;
-   note.hidden=open||$('refWrite').getAttribute('aria-expanded')!=='true';
-   foot.hidden=box.hidden=!open;
-   if(open){scope.value='one';render()}else reviewText();
+   if(!fold.isConnected)return;
+   if(next&&!$('refCastForm').hidden){
+    fold.open=false;
+    $('refCastInput').focus();
+    return toast('先选定人选，或取消更换');
+   }
+   open=fold.open=next;
+   box.hidden=!open;
+   if(open){
+    scope.value='one';
+    render();
+    reveal();
+   }
    setURL();
-   info.scrollTop=0;
   }
+  fold.ontoggle=()=>{if(open!==fold.open)toggle(fold.open)};
   function persist(){
    const changed=shots.filter(s=>{
     const old=base.find(t=>t.id===s.id);
@@ -175,10 +321,11 @@ const RefBB=(()=>{
    });
    if(changed.length)cur.match.bbDraft={key:m.key,shots:changed.map(s=>({...s}))};
    else delete cur.match.bbDraft;
-   const badge=tab.querySelector('small');
-   if(badge)badge.textContent=shots.length||'可选';
+   const badge=$('bbTab').querySelector('small');
+   if(badge)badge.textContent=shots.length?shots.length+' 镜':'可选';
    save();
-   update();
+   showFrame?.refresh?.();
+   update();reviewText();
   }
   function update(){
    const s=current();
@@ -211,7 +358,7 @@ const RefBB=(()=>{
    scope.hidden=shots.length<2;
    if(!s){
     box.innerHTML='<div class="bbEmpty"><h3>'+(m.reuse?'这版计划复用已有原片':'需要补拍时再写')+'</h3><p>'+
-     (m.reuse?'按现有脚本无需补拍。需要新镜头时，可以另写一镜。':'直接交给 GPT 制作整片时，它会先查已有素材，只为缺镜写原片词。想提前审核，可以先让 GPT 写回中英文原片词。')+
+     (m.reuse?'按现有脚本无需补拍。需要新镜头时，可以另写一镜。':'制作整片时，Agent 会先查已有素材，只为缺少的镜头写原片词。想提前审核，可以先让 Agent 写回中英文原片词。')+
      '</p><button type="button" id="bbAdd">＋ 我有原片词</button></div>';
     $('bbAdd').onclick=()=>{
      const slot=m.task?.slots?.find(t=>t.kind==='video');
@@ -222,8 +369,9 @@ const RefBB=(()=>{
     agent.innerHTML=icon('copy')+'复制补写原片词指令';
     return;
    }
-   const pair=framePair(s);
-   const frame=pair?'请在对话确认本轮首尾帧':'补拍前先确认首尾帧';
+   const review=showFrame&&RefFrames.pairs(cur).find(p=>p.shotId===s.id&&p.taskId===m.task?.id);
+   const pair=review?'':framePair(s);
+   const frame=review?'<button id="bbReviewLink" type="button" class="plain">查看本镜首尾帧 ↑</button>':'补拍前先确认首尾帧';
    box.innerHTML='<div class="bbTakes" aria-label="人物镜头">'+shots.map((t,i)=>'<button type="button" data-shot="'+i+'" aria-pressed="'+(index===i)+'">'+
     '<b>'+two(i)+'</b>'+esc(head(t))+'</button>').join('')+'</div>'+
     '<div class="bbMeta"><span id="bbStatus"></span> · '+frame+'<span class="bbAuto">可直接编辑 · 自动保存</span><button class="plain" id="bbRevert" type="button" hidden>还原本镜</button></div>'+
@@ -233,7 +381,11 @@ const RefBB=(()=>{
     '<div class="bbLabel"><label for="bbZh">中文对照</label><small>中文不提交至 BB</small></div>'+
     '<textarea id="bbZh" rows="2" lang="zh-CN" maxlength="20000" placeholder="补充中文对照，中文不会提交到 BB"></textarea>'+
     '<button class="plain" id="bbChecked" hidden>英文已核对</button>'+
-    '<details id="bbRequestPreview"><summary>查看给 GPT 的完整指令</summary><div id="bbRequestText"></div></details>';
+    '<details id="bbRequestPreview"><summary>原片指令预览</summary><div id="bbRequestText"></div></details>';
+   if(review)$('bbReviewLink').onclick=()=>{
+    const live=RefFrames.pairs(cur).find(p=>p.shotId===s.id&&p.taskId===m.task?.id);
+    if(live)showFrame(live.key);
+   };
    const en=$('bbEn'),zh=$('bbZh');
    en.defaultValue=en.value=s.en;zh.defaultValue=zh.value=s.zh;
    en.oninput=()=>{s.en=en.value;s.needsEnglish=false;resize(en);persist()};
@@ -252,27 +404,23 @@ const RefBB=(()=>{
    $('bbCopy').onclick=()=>{if(!reason(s))copyText(clean(s.en),'已复制本镜英文原文')};
    $('bbRequestPreview').ontoggle=()=>{if(box.isConnected&&current()===s)update()};
    box.querySelectorAll('button[data-shot]').forEach(btn=>btn.onclick=()=>{
-    index=Number(btn.dataset.shot);scope.value='one';render();setURL();info.scrollTop=0;
+    index=Number(btn.dataset.shot);scope.value='one';render();setURL();reveal();
    });
    update();fit();
   }
   scope.innerHTML='<option value="one">仅本镜</option><option value="all">全部 '+shots.length+' 镜</option>';
   scope.onchange=update;
-  const warning=document.createElement('div');
-  warning.id='bbProblem';warning.hidden=true;warning.setAttribute('role','status');
-  foot.before(warning);
-  const show=()=>{toggle(true);warning.hidden=!open||!current()||!chosen().some(reason)};
-  const hide=()=>{warning.hidden=true;toggle(false)};
+  const show=()=>toggle(true);
   agent.onclick=async()=>{
    if(!open||!StudioPrompts.ready())return;
+   if(!$('refCastForm').hidden)return toast('请先选定角色或取消更换');
    if(!current()){
     const text=[StudioPrompts.get('prepare'),cur.id+' · V'+m.version+' · '+m.cast,location.href,cur.video?'workspace/media/'+cur.video:'',refStage(cur).body,cur.notes?.trim()].filter(Boolean).join('\n\n');
     copyText(text,'已复制补写指令，待审核后再生成');return;
    }
    if(!packet(cur,chosen()))return toast('请先核对人物原片词');
-   await verifiedCopy(cur,()=>open&&packet(cur,chosen()),'已复制 '+chosen().length+' 镜原片指令，发给 GPT 后才执行');
+   await verifiedCopy(cur,()=>open&&packet(cur,chosen()),'已复制 '+chosen().length+' 镜原片指令，发给 Agent 后才执行');
   };
-  tab.onclick=show;
   $('refPrimary').onclick=()=>{
    if(!$('refCastForm').hidden)return toast('请先选定角色或取消更换');
    if(!StudioPrompts.ready())return;
@@ -280,7 +428,11 @@ const RefBB=(()=>{
    if(r?.problem){index=Math.max(0,shots.findIndex(s=>reason(s)));show();return toast(r.problem)}
    verifiedCopy(cur,()=>production(cur)?.text,'已复制整片指令，补拍前会先请你确认首尾帧');
   };
-  back.onclick=brief.onclick=hide;
+  $('bbBack').onclick=()=>{
+   toggle(false);
+   info.scrollTop=0;
+   $('copyRefPrompt').focus({preventScroll:true});
+  };
   $('refSize').addEventListener('click',fit);
   if(window.ResizeObserver){
    const observer=new ResizeObserver(()=>{if(!box.isConnected)observer.disconnect();else fit()});
@@ -289,5 +441,5 @@ const RefBB=(()=>{
   const desired=Number(new URL(location.href).searchParams.get('bb'));
   if(desired>0){index=Number.isInteger(desired)&&desired<=shots.length?desired-1:0;show()}
  }
- return {model,header,footer,bind,reason,packet,sourceKey,production,windowPrompt};
+ return {model,panel,bind,reason,packet,sourceKey,production,windowPrompt};
 })();

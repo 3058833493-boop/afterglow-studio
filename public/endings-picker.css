@@ -8,7 +8,6 @@
 #endingLink .tailTiles small{grid-column:1/-1}
 #endingLink button{background:none;color:#cccdd4;font-size:12px;line-height:1.3;padding:0;gap:4px;border:0}
 #endingLink button:is(:hover,:focus-visible):not(:disabled){color:var(--hot)}
-#endingLink .tailCopy svg{width:13px;height:13px}
 #endingLink .tailTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 8px;margin-top:10px}
 #endingLink .tailTile{min-width:0;text-align:center;display:flex;flex-direction:column;align-items:stretch;position:relative;gap:5px}
 #endingLink .tailPeek{display:block;position:relative;width:100%;aspect-ratio:9/16;background:#0e0e11;border-radius:7px;overflow:hidden;isolation:isolate}
@@ -28,7 +27,7 @@
 #endingLink .tailPrompt:hover{border-color:#9a694e}
 #endingLink .tailFoot{margin-top:12px;justify-content:space-between;font-size:11px;color:#bdbec7}
 #endingLink .tailStatus{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
-#endingLink .tailCopy{color:var(--hot);font-size:11px;flex-shrink:0}
+#endingLink .tailAction{color:var(--hot);font-size:11px;flex-shrink:0}
 #endingLink [hidden]{display:none!important}
 @container(max-width:265px){#endingLink .tailTiles{gap:6px}#endingLink .tailName{font-size:11px}#endingLink .tailPrompt{font-size:10px;letter-spacing:-.25px}}
 @container(max-width:238px){#endingLink .tailTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -38,4 +37,8 @@
 #endingLink .tailFoot{gap:6px}
 #endingLink .tailStatus{margin-right:auto}
 #endingLink .tailTile:has(.tailPrompt:hover) .tailPeek:after{box-shadow:inset 0 0 0 1.5px var(--hot)}
-@container(max-width:240px){#endingLink .tailCopy i{display:none}#endingLink .tailHeading{gap:5px}}
+@container(max-width:240px){#endingLink .tailHeading{gap:5px}}
+
+#endingLink .tailPrompt[aria-pressed=true]{background:#472e23;border-color:#a96440;color:var(--hot);opacity:1;cursor:default}
+#endingLink .tailTile:has(.tailPrompt[aria-pressed=true]) .tailPeek:after{box-shadow:inset 0 0 0 1.5px var(--hot)}
+@media(max-width:520px){.ticketTools:has([data-remove-tail]){flex-wrap:wrap}.ticketTools:has([data-remove-tail]) span{flex-basis:100%}}

@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from production_task import STORE, WORKSPACE, checked, validate_filename, reference_entries
-from review_receipt import LEDGER, token_for
+from review_receipt import LEDGER, frame_owners, is_pending
 
 
 def check(decode=False):
@@ -81,8 +81,7 @@ def check(decode=False):
             issues.append("当前原片不存在 " + role_id)
         for note in role.get("notes", []):
             layers(note.get("settings") or {})
-            key = token_for(role, note)
-            if not note.get("done") and key not in ledger and note.get("manualReceipt") != key:
+            if is_pending(role, note, ledger):
                 pending[note.get("stage", "raw" if note.get("dept") == "visual" else "post")] += 1
             if note.get("shot") and (role_id, note["shot"]) not in clips:
                 issues.append("意见指向未知原片 " + note["id"])
@@ -95,6 +94,11 @@ def check(decode=False):
             if exports.get(fid, {}).get("role") != role_id:
                 issues.append("参考片所绑定的成片无效 " + fid)
             asset(reference)
+
+    for owner in frame_owners(state):
+        for note in owner["notes"]:
+            if is_pending(owner, note, ledger):
+                pending["frame"] += 1
 
     for film in exports.values():
         name, meta = film["file"], film["meta"]

@@ -1,5 +1,5 @@
 'use strict';
-const stageName={raw:'原片',post:'后期',final:'成片'};
+const stageName={frame:'首尾帧',raw:'原片',post:'后期',final:'成片'};
 const deptName={...Object.fromEntries(Object.entries(labels).map(([key,item])=>[key,item[1]])),general:'整体节奏',delivery:'成片质量',edit:'后期整体',character:'角色与动作'};
 let focusFinal='',focusRole='',filmFilter='all',savedCopy='';
 
@@ -61,58 +61,36 @@ function bindPreviewControls(video){
  for(const event of events)video.addEventListener(event,ready);
  ready();
 }
-function rawLibrary(){
- const takes=db.roles.flatMap(o=>o.clips.map(c=>({o,c}))).sort((a,b)=>(b.c.at||0)-(a.c.at||0));
- if(!takes.length){
-  $('library').innerHTML='<div class="empty">暂无原片。导入后会自动显示在这里。</div>';
-  return;
- }
- const selected=takes.find(t=>t.o.id===focusRawRole&&t.c.id===focusRawId)||
-  takes.find(t=>t.o.id===focusRawRole&&t.c.id===t.o.clip)||takes.find(t=>t.o.id===focusRawRole)||takes[0];
- const {o,c}=selected;
- focusRawRole=o.id;focusRawId=c.id;
- rawLocation(o.id,c.id);
- const prevListY=document.querySelector('#library .filmList')?.scrollTop||0;
- const prevSideY=document.querySelector('#library .sidebar')?.scrollTop||0;
- const list=takes.map((t,i)=>'<button class="item '+(t===selected?'on':'')+'" data-take="'+i+'"><img alt="" src="'+url(t.c.ref||t.o.ref||t.o.portrait)+'"><div class="portrait"><b>'+esc(t.o.name)+'</b><small>'+esc(t.c.label||'原片')+'</small><small>V'+(t.o.clips.indexOf(t.c)+1)+' · '+t.c.meta.duration.toFixed(2)+' s</small></div></button>').join('');
+function rawLibrary(){RawLibrary.render(paintRawTake)}
+function paintRawTake(o,c){
  const plan=planForTake(o,c);
  const prompt=c.prompt||plan?.prompt||(o.clip===c.id?o.prompt:'');
- $('library').innerHTML=
-  '<aside class="sidebar libNav"><h2>原片 <small>'+String(takes.length).padStart(2,'0')+'</small></h2><div class="filmList">'+list+'</div></aside>'+
-  '<article class="filmStage"><div class="viewer-bar"><span>'+esc(o.name)+'　/　原片 V'+(o.clips.indexOf(c)+1)+'</span><div class="row"><button id="copyRawFile" class="ghost sm">'+icon('copy')+'复制文件</button><a class="ghost sm" download href="'+url(c.file)+'?download">'+icon('download')+'下载原片</a></div></div>'+
-  '<div class="filmView"><video id="finalVideo" aria-label="'+esc(o.name)+' 原片" playsinline preload="auto" src="'+url(c.file)+'"></video></div><div class="meta"><span>'+spec(c.meta)+'　'+c.meta.frames+' 帧</span><span>'+c.meta.duration.toFixed(2)+' s</span></div></article>'+
-  '<aside class="tools filmInfo"><div class="row between"><h2>'+esc(o.name)+'</h2><span class="stageTag raw">'+(c.approved?'已选定':'待审核')+'</span></div>'+
+ $('rawPlayer').innerHTML='<div class="viewer-bar"><span>'+esc(o.name)+'　/　原片 V'+(o.clips.indexOf(c)+1)+'</span><div class="row"><button id="copyRawFile" class="ghost sm">'+icon('copy')+'复制文件</button><a class="ghost sm" download href="'+url(c.file)+'?download">'+icon('download')+'下载原片</a></div></div>'+
+  '<div class="filmView"><video id="finalVideo" aria-label="'+esc(o.name)+' 原片" playsinline preload="auto" src="'+url(c.file)+'"></video></div><div class="meta"><span>'+spec(c.meta)+'　'+c.meta.frames+' 帧</span><span>'+c.meta.duration.toFixed(2)+' s</span></div>';
+ $('rawInfo').innerHTML='<div id="rawActions"></div>'+
   '<div class="rawMeta"><span class="small">'+esc([c.label,c.model].filter(Boolean).join(' · '))+'</span><div id="rawLinked"></div></div>'+
   (prompt||plan?.acting?'<div class="rawPrompt"><details class="pipeDetails"><summary><span>镜头提示词</span><em>展开</em></summary><div class="pipeBody">'+
    (plan?.acting?'<div><b>镜头动作</b><p class="promptRead">'+esc(plan.acting)+'</p></div>':'')+
    (prompt?'<p class="promptRead">'+esc(prompt)+'</p>':'')+'</div></details>'+
    (prompt?'<button type="button" class="plain" id="copyRawPrompt" title="只复制镜头提示词正文">'+icon('copy')+'复制原词</button>':'')+'</div>':'')+
-  '<div class="rule"></div><div id="filmNotes"></div></aside>';
+  '<div class="rule"></div><div id="filmNotes"></div>';
  bindPreviewControls($('finalVideo'));
- const fl=document.querySelector('#library .filmList');if(fl)fl.scrollTop=prevListY;
- const sb=document.querySelector('#library .sidebar');if(sb)sb.scrollTop=prevSideY;
- // Keep the selected take visible on both the vertical and mobile horizontal rail.
- const picked=fl?.querySelector('.item.on');
- if(picked){
-  const box=fl.getBoundingClientRect(),row=picked.getBoundingClientRect();
-  if(row.top<box.top||row.bottom>box.bottom)fl.scrollTop+=row.top-box.top-(box.height-row.height)/2;
-  if(row.left<box.left||row.right>box.right)fl.scrollLeft+=row.left-box.left-(box.width-row.width)/2;
- }
  $('copyRawFile').onclick=()=>copyLocalFile('media',c.file);
  if($('copyRawPrompt'))$('copyRawPrompt').onclick=()=>copyText(prompt,'已复制镜头提示词原文');
- all('[data-take]').forEach(btn=>btn.onclick=()=>{
-  const t=takes[+btn.dataset.take];if(t===selected)return;
-  focusRawRole=t.o.id;focusRawId=t.c.id;rawLibrary();
- });
  refreshFilmNotes();
  if(typeof Production!=='undefined')Production.sourceLink(o,c);
 }
 
 function feedbackStage(n){return n.stage||(n.dept==='visual'?'raw':'post')}
+function takeTitle(o,c){
+ const label=(c.label||'').trim();
+ if(/\bV\d+\b/i.test(label))return label;
+ return 'V'+(o.clips.indexOf(c)+1)+(label?' · '+label:'');
+}
 function clipTag(o,id){
  if(!o)return '首帧';
  const ix=o.clips.findIndex(c=>c.id===id),c=o.clips[ix];
- return !c?'首帧':'V'+(ix+1)+(c.label?' · '+c.label:'')+' · '+Math.min(c.meta.w,c.meta.h)+'P';
+ return !c?'首帧':takeTitle(o,c)+' · '+Math.min(c.meta.w,c.meta.h)+'P';
 }
 function finalTag(e){
  const list=db.exports.filter(x=>x.role===e.role);
@@ -170,19 +148,28 @@ function notes(explicit){
  txt.focus();
 }
 
-function allTickets(){return db.roles.flatMap(o=>o.notes.map((n,j)=>({o,n,j})))}
+function feedbackOwners(){return typeof FrameReview==='undefined'?db.roles:[...db.roles,...FrameReview.owners()]}
+function allTickets(){return feedbackOwners().flatMap(o=>o.notes.map((n,j)=>({o,n,j})))}
 function formatBatch(who='all'){
  const result=['Studio · 待改意见','请先读取 AGENTS.md 与 workspace/data/studio.json。保留原素材与历史版本，涉及重新生视频请遵循当前任务授权。',StudioPrompts.get('batch')];
- for(const o of db.roles){
+ for(const o of feedbackOwners()){
   if(who!=='all'&&o.id!==who)continue;
   const todo=o.notes.filter(n=>ReviewHandoff.pending(o,n));if(!todo.length)continue;
   result.push('','【'+o.name+' / '+o.id+' · '+o.kind+'】');
   for(const n of todo.sort((a,b)=>a.time-b.time)){
+   if(n.frameRequest){
+    const f=n.frameRequest;
+    result.push('- '+[f.refId,f.taskId,f.version,'镜头 '+f.shotId,'首帧 '+(f.firstFrame||'待补'),'尾帧 '+(f.lastFrame||'待补'),'#'+n.id].join(' · ')+'  '+n.text,
+     '请先修改静图，按新版本回填参考并重新确认，暂不生成视频。');
+    continue;
+   }
+   const output=n.output&&db.exports.find(e=>e.id===n.output&&e.role===o.id&&e.file===n.file);
+   const ident=output?ReviewFolders.filmName(output)+' · '+output.id:n.version||clipTag(o,n.shot);
    const f=feedbackStage(n)==='raw'?'media/'+(n.file||o.clips.find(c=>c.id===n.shot)?.file||o.ref||o.portrait):n.file?'out/'+n.file:'media/'+o.ref;
-   result.push('- '+fmt(n.time)+' · '+(n.version||clipTag(o,n.shot))+' · workspace/'+f+' · #'+n.id+'  '+n.text);
+   result.push('- '+fmt(n.time)+' · '+ident+' · workspace/'+f+' · #'+n.id+'  '+n.text);
   }
   for(const id of new Set(todo.map(n=>n.output).filter(Boolean))){
-   const ref=Endings.textFor(db.exports.find(x=>x.id===id));if(ref)result.push(ref);
+   const ref=Endings.textFor(db.exports.find(x=>x.id===id&&x.role===o.id),todo);if(ref)result.push(ref);
   }
  }
  return result.join('\n');
@@ -225,7 +212,7 @@ function buildFilmRevisionPrompt(owner,e,items,raw,take,input){
   '',
   '时间点意见'
  ];
- const endingRequest=Endings.textFor(e);
+ const endingRequest=Endings.textFor(e,items);
  if(items.length){
   items.sort((a,b)=>a.time-b.time).forEach((n,i)=>lines.push((i+1)+'. ['+fmt(n.time)+'] '+n.text));
  }else if(!endingRequest){
@@ -250,7 +237,7 @@ function refreshFilmNotes(){
  if(!owner||!(raw?take:e))return;
  const items=owner.notes.filter(n=>!n.done&&(raw
   ?feedbackStage(n)==='raw'&&n.shot===shot&&!n.output&&(!n.file||n.file===take.file)
-  :n.output===e.id)).sort((a,b)=>a.time-b.time);
+  :n.output===e.id&&(!n.file||n.file===e.file))).sort((a,b)=>a.time-b.time);
  const v=$('finalVideo');
  $('filmNotes').innerHTML=ReviewDesk.noteView(items,v);
  if(!raw){ReviewDesk.markers(e,items);Endings.update?.()}

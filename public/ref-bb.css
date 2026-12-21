@@ -1,12 +1,8 @@
-/* Keep both reviews next to the same player. */
-#refs .bbTabs{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:10px 0 16px;border-bottom:1px solid #34353a}
-#refs .bbTabs button{background:none;border:0;color:#a8a8b0;font-size:clamp(16px,1.28vw,20px);padding:12px 0;border-radius:0;position:relative;font-weight:560}
-#refs .bbTabs button[aria-pressed=true]{color:#fff}
-#refs .bbTabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;border-radius:2px;background:var(--hot)}
-#refs .bbTabs button:hover{color:var(--hot)}
-#refs .bbTabs small{color:#a9a9af;font:500 13px/1.2 system-ui}
-#refs .bbOpen :is(.refCommands,.refRead,#refCastEdit){display:none}
-#refs .bbOpen .refCast{margin-top:6px}
+/* Secondary tools live under the script. The primary handoff stays in the footer. */
+#refs #bbTab small{font-size:13px;margin-left:4px;color:var(--dim)}
+#refs #bbFoot{padding:3px 0 14px;flex-wrap:wrap}
+#refs #bbSend{margin-left:auto}
+#refs #bbStatus{color:#dec3ad}
 #refs #bbContent{min-width:0}
 #refs .bbTakes,#refs .bbMeta,#refs .bbLabel,#refs #bbSend{display:flex;align-items:center;gap:8px;min-width:0}
 #refs .bbTakes{flex-wrap:wrap;margin-bottom:12px}
@@ -28,7 +24,8 @@
 #refs #bbBack{font-size:14px;color:#ccced3;white-space:nowrap;padding:8px 0}
 #refs #bbSend{justify-content:flex-end}
 #refs #bbScope{width:auto;max-width:125px;min-width:0;padding:7px 6px;border:1px solid #34363b;border-radius:7px;cursor:pointer;background-color:#212226;font-size:14px;color:#dddde3}
-#refs #bbAgent{font-size:14px;gap:6px;padding:9px 14px;border-radius:8px}
+#refs #bbAgent{font-size:14px;gap:6px;padding:8px 11px;border-radius:8px;background:#232427;color:#f2f2f4;border:1px solid #404148}
+#refs #bbAgent:enabled:hover{border-color:#7a5848;color:var(--hot)}
 #refs #bbRequestPreview{margin:18px 0 10px;border-top:1px solid #333438}
 #refs #bbRequestPreview summary{cursor:pointer;font-size:14px;color:#c2c2ca;padding-top:13px}
 #refs #bbRequestText{font-size:14px;color:#c0c0c7;line-height:1.6;margin-top:14px;white-space:pre-wrap;user-select:text}
@@ -36,32 +33,19 @@
 #refs .bbEmpty h3{font-size:17px;font-weight:560}
 #refs .bbEmpty p{margin:12px 0 20px;font-size:15px;color:#c1c1c8;line-height:1.7}
 @media(max-width:940px){
- #refs .bbTabs{gap:10px}
- #refs .bbTabs button{font-size:15px}
- #refs .bbTabs #copyRefPrompt{padding:5px}
  #refs #bbScope{font-size:13px}
  #refs #bbAgent{font-size:13px;padding-inline:9px}
 }
 @media(max-width:490px){
- #refs .bbTabs{gap:7px;margin-bottom:10px}
- #refs .bbTabs button{padding-block:9px;font-size:14px}
- #refs .bbTabs #copyRefPrompt{font-size:12px}
- #refs .bbTabs #copyRefPrompt i,#refs #bbBack,#refs #bbAgent i{display:none}
- #refs #bbSend{margin-left:auto}
- #refs #bbAgent{font-size:13px}
+ #refs #bbAgent{font-size:12px;padding-inline:7px}
+ #refs #bbScope{max-width:93px;padding-inline:3px}
+ #refs #bbSend{flex-wrap:wrap}
 }
 /* The toast must never intercept the return or copy buttons. */
 body[data-tab="refs"] #toast{pointer-events:none;bottom:82px;max-width:90vw}
 #refs .refAutoHint{font-size:13px;color:#a8a9b3;margin-left:auto}
 #refs #refProductionText{font-size:14px;line-height:1.72;color:#cbccd4;white-space:pre-wrap;user-select:text;margin-bottom:14px}
 #refs .bbAuto{margin-left:auto;font-size:12px;color:#a8a9b3}
-#refs .bbOpen .refTitle{padding:12px 0}
-#refs .bbOpen .refCast{padding:0;margin:6px 0;border-bottom:0}
-#refs .bbOpen .bbTabs{margin:0 0 12px}
-#refs .bbOpen .bbLabel{margin:6px 0 5px}
-#refs .bbOpen .bbTakes{margin-bottom:6px}
-#refs .bbOpen #bbStatus{color:#dec3ad}
-#refs #bbSend .accent,#refs #refPrimary{white-space:nowrap}
 @media(max-width:940px){#refs .refAutoHint{display:none}#refs .bbMeta{flex-wrap:wrap}}
 #refs #bbWindows{margin:8px 0 12px;font-size:14px;color:#dddde4}
 #refs #bbWindows>summary{cursor:pointer;color:var(--hot);padding:4px 0}
@@ -73,3 +57,39 @@ body[data-tab="refs"] #toast{pointer-events:none;bottom:82px;max-width:90vw}
 #refs .bbPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:9px 0}
 #refs .bbPair>*{padding:7px;display:grid;gap:6px;place-items:center;min-width:0;min-height:84px;background:#101113;border-radius:7px;font-size:13px;color:#c4c5ce}
 #refs .bbPair img{width:100%;height:min(24vh,238px);object-fit:contain}
+
+/* Keep the active frame pair in the normal review flow, independent of BB text. */
+#refs #frameReview{margin:8px 0;border-block:1px solid #34353a;min-width:0}
+#refs #frameReview>summary{cursor:pointer;padding:11px 0;color:#ececf0;font-size:15px;font-weight:580}
+#refs #frameReview>summary::marker{font-size:12px;color:#9a9da6}
+#refs .frTitle,#refs .frState{font-size:13px;font-weight:450;margin-left:6px;color:#bfc1cb}
+#refs .frState{float:right;line-height:22px;color:var(--hot)}
+#refs .frState.isApproved{color:#9edcc0}
+#refs .frBody{min-width:0;padding-bottom:12px}
+#refs .frTabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:0 0 6px}
+#refs .frTabs button,#refs .frActions button{font-size:13px;line-height:1.4;gap:6px;padding:6px 9px;background:#222327;border:1px solid #383a41;border-radius:7px;color:#dedee6}
+#refs .frTabs button[aria-pressed=true]{background:#302620;border-color:#79593f;color:#ffcbab}
+#refs .frTabs button[aria-pressed=true] small{color:inherit}
+#refs .frTabs button:hover,#refs .frActions button:enabled:hover{border-color:#705741;color:var(--hot)}
+#refs .frTabs small{font-size:12px}
+#refs .frShot{color:#d2d3da;font-size:14px}
+#refs #frameReview .bbPair{margin:6px 0 10px}
+#refs #frameReview .bbPair>*{padding:7px 5px;gap:4px;font-size:12px}
+#refs #frameReview .bbPair img{height:clamp(120px,23dvh,224px)}
+#refs .frMissing{color:var(--dim)}
+#refs .frActions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px;color:#b3b5c0}
+#refs .frActions [data-frame-action=edit],#refs .frActions [data-frame-action=cancel]{background:none;border-color:transparent;margin-left:-8px}
+#refs .frActions [aria-expanded=true]{color:var(--hot)}
+#refs .frActions [data-frame-action=confirm],#refs .frActions [type=submit]{color:#ffd2b9;background:#352922;border-color:#76553f}
+#refs .frActions svg{width:14px;height:14px}
+#refs .frActions button:disabled{opacity:.55}
+#refs .frError{font-size:13px;color:#f3a1a9;margin:0 0 8px}
+#refs #frameNote textarea{resize:vertical;min-height:68px;margin:7px 0;line-height:1.5;font-size:14px}
+#refs #frameNote textarea:focus{border-color:var(--hot)}
+#refs #bbReviewLink{font-size:13px;padding:2px}
+@media(max-width:490px){
+ #refs #frameReview .bbPair img{height:clamp(96px,19dvh,150px)}
+ #refs #frameReview>summary{font-size:14px}
+ #refs .frTitle,#refs .frState{font-size:12px;margin-left:3px}
+ #refs .frActions button{font-size:12px;padding-inline:6px}
+}

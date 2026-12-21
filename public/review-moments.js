@@ -129,8 +129,11 @@ const ReviewMoments=(()=>{
         }
         const n=editing,prev={...n};
         if(!owner.notes.includes(n)||n.done||n.output!==e.id)return toast('意见状态已更新，请重新打开');
-        const dept=value===n.text?n.dept:grouping(value);
-        if(n.text!==value||n.time!==time)ReviewHandoff.renew(n);
+        const dept=n.endingRequest?'tail':value===n.text?n.dept:grouping(value);
+        if(n.text!==value||n.time!==time){
+          if(!ReviewHandoff.canReopen(owner,n))return;
+          ReviewHandoff.renew(n);
+        }
         Object.assign(n,{text:value,time,dept});save();
         try{await flush()}catch{delete n.receiptVersion;Object.assign(n,prev);return}
         remember(editKey(n),null);noteBadge();

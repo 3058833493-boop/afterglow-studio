@@ -2,7 +2,7 @@
 // A production brief and the original ad can be different records for the same video.
 // Resolve the export first, deduplicate by local file and display the actual ad title.
 const ReviewRefMatch=(()=>{
-  const clean=value=>typeof value==='string' ? value.trim().replace(/^\/?media\//,'') : '';
+  const clean=value=>typeof value==='string' ? value.trim().replace(/^\/?(?:workspace\/)?media\//,'') : '';
   const list=value=>Array.isArray(value)?value:[value];
   const key=value=>String(value??'').trim().replace(/^https?:\/\/[^#]*[?&]id=(\d+).*$/i,'$1');
   // One video per shelf entry. Jobs and older exports still resolve their exact brief.
@@ -22,10 +22,14 @@ const ReviewRefMatch=(()=>{
     const settings=e.settings||{};
     // Some briefs point to an in-house character clip instead of a reference ad.
     // Neither that nor a previous export belongs in the reference player.
-    const excluded=new Set([...roles.flatMap(o=>(o.clips||[]).map(c=>c.file)),...exports.map(x=>x.file)]);
+    const excluded=new Set([
+      ...roles.flatMap(o=>(o.clips||[]).map(c=>c.file)),e.file,
+      ...exports.flatMap(x=>[x.file,x.settings?.baseClip]),
+      ...refs.filter(r=>/^原底片[：:]/.test(r.platforms||'')).map(r=>r.video)
+    ].map(v=>clean(v).toLowerCase()));
     function file(value){
       const f=clean(value);
-      return /^[^/\\?#:\x00-\x1f]+\.(mp4|m4v|mov|webm)$/i.test(f)&&!excluded.has(f)?f:'';
+      return /^[^/\\?#:\x00-\x1f]+\.(mp4|m4v|mov|webm)$/i.test(f)&&!excluded.has(f.toLowerCase())?f:'';
     }
     const catalog=new Map(),byId=new Map();
     for(const ref of refs){
@@ -38,53 +42,56 @@ const ReviewRefMatch=(()=>{
         byId.get(id).add(f);
       }
     }
-    const options=new Map();
-    function add(value,source){
-      const f=file(value);
-      if(!f||options.has(f))return;
-      const ref=catalog.get(f);
-      const label=sourceTitle(ref)||[ref?.competitor,ref?.title].filter(Boolean).join(' · ')||f;
-      options.set(f,{file:f,label,source});
+    const none={selected:'',refId:'',options:[]};
+    const values=(...args)=>args.flatMap(list).filter(v=>key(v));
+    const single=values=>{
+      const files=new Set(values);
+      return files.size===1?[...files][0]:'';
+    };
+    // An ID can denote a script variant or an archived ad. Resolve that exact
+    // record, not the currently featured video in its group.
+    const identify=id=>single(byId.get(key(id))||[]);
+    const choose=(selected,source,ids=[])=>{
+      if(!selected)return none;
+      const eligible=refs.filter(r=>file(r.video)===selected);
+      const exact=ids.map(id=>eligible.find(r=>r.id===id)).find(Boolean);
+      const ad=eligible.find(r=>r.adId&&ids.some(id=>key(id)===key(r.adId)));
+      const record=exact||ad||catalog.get(selected);
+      const label=sourceTitle(record)||[record?.competitor,record?.title].filter(Boolean).join(' · ')||selected;
+      return {selected,refId:record?.id||'',options:[{file:selected,label,source}]};
+    };
+    // Raw-page navigation can use the take's own reference. Never borrow it
+    // for an export, as the same take is often used for different ads.
+    if(!e.id){
+      const ids=values(clip?.referenceId);
+      const files=values(clip?.referenceFile,clip?.referenceVideos).map(file);
+      return choose(single([...ids.map(identify),...files]),'原片参考',ids);
     }
-    function candidates(...values){
-      const found=new Set();
-      for(const value of values.flatMap(list)){
-        if(file(value))found.add(file(value));
-        else for(const f of byId.get(key(value))||[])found.add(f);
-      }
-      return [...found];
+    const ids=values(settings.referenceId,e.referenceId,settings.referenceAdId,e.referenceAdId,
+                     settings.adId,e.adId);
+    const direct=values(settings.referenceFile,e.referenceFile);
+    const originals=values(settings.originalReferenceFile,e.originalReferenceFile,
+                           settings.primaryReference,e.primaryReference);
+    // Legacy imports may retain a retired original ID. Only an explicit local
+    // file mapping can stand in when that record is no longer present.
+    const oldIds=values(settings.originalReferenceId,e.originalReferenceId);
+    const originalKeys=oldIds.filter(id=>byId.has(key(id)));
+    if(originals.length||originalKeys.length){
+      const links=originals.concat(originalKeys);
+      return choose(single(links.map(v=>file(v)||identify(v))),'原始参考',links.concat(ids));
     }
-    const manual=file(owner?.referenceByExport?.[e.id]);
-    const direct=file(settings.referenceFile)||file(e.referenceFile);
-    const ids=[settings.primaryReference,e.primaryReference,settings.referenceId,e.referenceId,
-      settings.referenceAdId,e.referenceAdId,settings.adId,e.adId];
-    const taskIds=[e.taskId,settings.taskId].filter(Boolean);
+    const manual=owner?.referenceByExport?.[e.id];
+    if(manual)return choose(file(manual),'本版指定',ids);
+    if(oldIds.length&&!direct.length)return none;
+    // Some series register their source file only on the export. Independent
+    // files and IDs must agree; never choose between conflicting references.
+    if(direct.length||ids.length){
+      return choose(single([...direct.map(file),...ids.map(identify)]),'本版参考',ids);
+    }
+    const tasks=values(e.taskId,settings.taskId);
     const jobs=refs.filter(r=>r.productionTasks?.some(t=>
-      taskIds.includes(t.id)||(e.id&&t.filmIds?.includes(e.id))));
-    const job=jobs.length===1?jobs[0]:null;
-    if(!ids.some(Boolean)&&job)ids.push(job.id);
-    const matches=candidates(...ids);
-    const explicit=direct||(matches.length===1?matches[0]:'');
-    const linked=candidates(clip?.referenceFile,clip?.referenceId,clip?.referenceVideos);
-    // An unknown or ambiguous explicit ID must not silently fall through to the clip.
-    const linkedOnly=!ids.some(Boolean)&&!settings.referenceFile&&!e.referenceFile&&linked.length===1;
-    const selected=manual||explicit||(linkedOnly?linked[0]:'');
-    add(manual,'手动指定');
-    add(explicit,'本版参考');
-    for(const f of matches)add(f,'本版候选');
-    for(const f of linked)add(f,linkedOnly?'原片参考':'原片候选');
-    add(owner?.refAd,'角色候选');
-    for(const ref of db.references||[])add(ref.video,'参考库');
-    // Some production series (e.g. POV) register an ad only on their exports.
-    for(const x of exports)add(x.settings?.referenceFile||x.referenceFile,'本地参考');
-    // Two scripts can use the same ad. The player needs the file, but the
-    // reference list must also preserve the precise script handed to the editor.
-    const eligible=selected?refs.filter(r=>file(r.video)===selected):[];
-    const identity=[...ids,job?.id,clip?.referenceId].flatMap(list).filter(Boolean);
-    const exact=identity.map(id=>eligible.find(r=>r.id===id)).find(Boolean);
-    const ad=eligible.find(r=>r.adId&&identity.some(id=>key(id)===key(r.adId)));
-    const record=exact||ad||catalog.get(selected);
-    return {selected,refId:record?.id||'',options:[...options.values()]};
+      tasks.includes(t.id)||t.filmIds?.includes(e.id)));
+    return jobs.length===1?choose(file(jobs[0].video),'制作任务',[jobs[0].id]):none;
   }
   return {resolve,scripts,entries};
 })();

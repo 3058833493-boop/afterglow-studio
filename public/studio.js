@@ -59,9 +59,11 @@ function switchTab(next,followFilm=true){
  if(tab==='library'&&tab!==next)ReviewDesk.leave();
  tab=next;
  document.body.dataset.tab=next;
+ const section=document.querySelector('#tabs [data-tab="'+next+'"]').textContent.trim();
+ document.title=document.querySelector('.brand .edition').textContent.trim()+' · Afterglow Studio · '+section;
  const page=new URL(location.href);
  for(const key of ['endings','tasks','step','ref','final','raw','clip'])page.searchParams.delete(key);
- if(tab!=='refs')page.searchParams.delete('bb');
+ if(tab!=='refs'){page.searchParams.delete('bb');page.searchParams.delete('frame')}
  if(tab==='library'&&focusFinal)page.searchParams.set('final',focusFinal);
  if(page.href!==location.href)history.replaceState(history.state,'',page);
  all('#library video,#refs video').forEach(v=>v.pause());

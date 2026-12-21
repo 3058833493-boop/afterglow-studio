@@ -9,10 +9,11 @@ const ReviewDesk=(()=>{
     focus:'M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5',fold:'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6',
     stepBack:'M5 5v14M19 5 9 12l10 7z', stepNext:'M19 5v14M5 5l10 7-10 7z',
     full:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',chev:'M6 9l6 6 6-6',
+    moreFiles:'M5 12h.1M12 12h.1M19 12h.1',
     box:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',clock:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18m0 4v5l3 2',
     loop:'M4 12V9q0-4 4-4h11l-3-3m3 3-3 3M20 12v3q0 4-4 4H5l3 3m-3-3 3-3'
   });
-  const root=$('library'), statuses={all:'全部',wait:'待审',keep:'保留',drop:'弃用'};
+  const root=$('library'), statuses={all:'有效',wait:'待审',keep:'保留',drop:'弃用'};
   const img=(e,prefix='thumb')=>'/public/'+prefix+'-'+encodeURIComponent(e.id)+'.jpg';
   const source=e=>'/out/'+encodeURIComponent(e.file);
   const who=e=>db.roles.find(x=>x.id===e.role);
@@ -67,7 +68,7 @@ const ReviewDesk=(()=>{
     theatre=false;
     setPane('');
     root.classList.remove('theatre');
-    $('packMenu')?.removeAttribute('open');
+    closeExports();
     $('focusMode')?.setAttribute('aria-pressed','false');
     if($('focusMode'))$('focusMode').innerHTML=icon('focus');
   }
@@ -176,7 +177,7 @@ const ReviewDesk=(()=>{
     }
     sequence=scope===pool?visible:scope.filter(matchesStatus);
     $('deskFilters').innerHTML=Object.entries(statuses).map(([id,name])=>
-      `<button data-film-filter="${id}" aria-pressed="${filmFilter===id}">${name}<small>${counts[id]}</small></button>`).join('');
+      `<button data-film-filter="${id}"${id==='all'?' title="待审和保留的成片，不含弃用"':''} aria-pressed="${filmFilter===id}">${name}<small>${counts[id]}</small></button>`).join('');
     all('#deskFilters button').forEach(b=>b.onclick=()=>{
       filmFilter=b.dataset.filmFilter;changeList('filter');
     });
@@ -188,7 +189,7 @@ const ReviewDesk=(()=>{
       ReviewPair.close();
       if(theatre)focusMode(false);
     }
-    list.innerHTML=sequence.map(card).join('')||'<div class="noTakes">暂无匹配的成片<button class="plain" id="clearSearch">返回全部</button></div>';
+    list.innerHTML=sequence.map(card).join('')||'<div class="noTakes">暂无匹配的成片<button class="plain" id="clearSearch">返回有效成片</button></div>';
     if($('clearSearch'))$('clearSearch').onclick=clearList;
     ReviewFolders.render(visible,sequence,changeList);
     all('#takeList img').forEach(i=>{i.onerror=()=>{i.onerror=null;i.src=i.dataset.fallback}});
@@ -228,10 +229,18 @@ const ReviewDesk=(()=>{
     const idx=sequence.findIndex(x=>x.id===focusFinal);
     select(sequence[idx+step]);
   }
+  function closeExports(except){
+    for(const id of ['packMenu','fileMenu']){
+      const menu=$(id);
+      if(!menu||menu.contains(except))continue;
+      menu.open=false;
+      if(id==='packMenu'&&$('morePacks'))$('morePacks').open=false;
+    }
+  }
   function sidebar(){
     return `<aside class="takeRail" id="takeRail" aria-label="成片列表">
-      <div class="railHead"><h2>成片库</h2>
-      <details id="packMenu"><summary>${icon('box')}打包${icon('chev')}</summary><div id="packs"></div></details>
+      <div class="railHead"><h2>成片审阅</h2>
+      <details id="packMenu"><summary>${icon('download')}批量导出${icon('chev')}</summary><div id="packs"></div></details>
       ${btn('closeRail','close','关闭列表')}</div>
       <label class="deskSearch">${icon('search')}<input type="search" aria-label="搜索角色或片名" id="takeSearch" value="${esc(query)}" placeholder="搜角色、片名、文件夹"><kbd>/</kbd></label>
       <div id="deskFilters"></div>
@@ -244,12 +253,18 @@ const ReviewDesk=(()=>{
   function packs(){
     const keepCount=db.exports.filter(x=>x.decision==='keep').length;
     const activeCount=db.exports.filter(x=>x.decision!=='drop').length;
-    $('packs').innerHTML=(keepCount?`<a download href="/api/bundle?scope=keep">${icon('download')}保留的成片 <small>${keepCount}</small></a>`:'<button disabled>暂无保留的成片</button>')+
-      (db.activeBundle&&activeCount?`<a download href="/api/bundle?scope=all">${icon('download')}全部成片 <small>${activeCount}</small></a>`:'')+
-      `<a download href="/api/bundle?scope=archive">${icon('box')}归档（含弃用）<small>${db.exports.length}</small></a>`;
+    const kept=keepCount?`<a download href="/api/bundle?scope=keep" title="导出全库保留的成片，不受当前筛选影响">${icon('box')}打包保留成片<small>${keepCount}</small></a>`:
+      `<button type="button" disabled>${icon('box')}打包保留成片<small>0</small></button>`;
+    $('packs').innerHTML=kept+
+      `<button type="button" id="multiStart" title="勾选当前列表中的视频，可导出或移动">${icon('multi')}多选导出</button>
+       <details id="morePacks"><summary>更多打包方式${icon('chev')}</summary>
+       ${db.activeBundle&&activeCount?`<a download href="/api/bundle?scope=all">有效成片<small>${activeCount}</small></a>`:''}
+       <a download href="/api/bundle?scope=archive">全库归档（含弃用）<small>${db.exports.length}</small></a>
+       </details>`;
     $('packs').onclick=ev=>{
-      $('packMenu').open=false;
       const link=ev.target.closest('a');
+      if(!link)return;
+      closeExports();
       if(link&&!db.namedExports&&db.exports.some(e=>ReviewFolders.filmLabels(e).alias)){
         ev.preventDefault();
         ReviewFolders.exportGroup(new URL(link.href).searchParams.get('scope'));
@@ -318,21 +333,16 @@ const ReviewDesk=(()=>{
         <span class="deskTitle"></span>
         <div class="row">
           <div class="pairRow">
-            ${btn('compareFilms','compare','对比版本','对比')}
-            <label class="pairMore" hidden>${icon('chev')}<select id="compareSelect" aria-label="选择对比来源"></select></label>
+            ${btn('compareFilms','compare','对比参考片','对比参考片')}
           </div>
           ${btn('focusMode','focus','专注模式 (F)')}${btn('notesDrawer','panelRight','展开审阅栏','审阅')}
         </div>
       </div>
-      <div class="emptyPreview"><p>暂无匹配的成片</p><button id="resetTakeList" class="plain">返回全部</button></div>
+      <div class="emptyPreview"><p>暂无匹配的成片</p><button id="resetTakeList" class="plain">返回有效成片</button></div>
       <div class="deskMedia">
         <div class="deskVideo"><div id="compareTitle" hidden></div>
           <video id="finalVideo" playsinline preload="auto" src="${source(e)}" aria-label="${esc(ReviewFolders.filmName(e))}"></video>
         </div>
-      </div>
-      <div class="pairActions" hidden>
-        <button type="button" id="pairBind">设为本版参考</button>
-        <button type="button" id="pairRestore">恢复原参考</button>
       </div>
       <div class="transport">
         <div class="deskTrack">
@@ -384,7 +394,11 @@ const ReviewDesk=(()=>{
       <span class="${e.meta.gaps===0?'timingOK':''}">${e.meta.gaps===0?'帧时序正常':'时序待查'}</span></div>
       ${processAuditHtml(o,e)}</details></section>
       </div>
-      <div class="exportTray"><button id="copyFinalFile">${icon('copy')}复制文件</button><a id="exportFinal" download href="${source(e)}${db.namedExports?'?download&amp;exportId='+encodeURIComponent(e.id):''}">${icon('download')}导出成片</a></div>
+      <div class="exportTray"><a id="exportFinal" download href="${source(e)}${db.namedExports?'?download&amp;exportId='+encodeURIComponent(e.id):''}">${icon('download')}导出成片</a>
+        <details id="fileMenu"><summary title="更多文件操作" aria-label="更多文件操作">${icon('moreFiles')}</summary>
+          <div><button type="button" id="copyFinalFile">${icon('copy')}复制文件</button></div>
+        </details>
+      </div>
     </aside>`;
   }
   function bindPlayer(e){
@@ -547,7 +561,10 @@ const ReviewDesk=(()=>{
       if(!o.clips.some(c=>c.id===e.clip&&c.file))return toast('找不到本版原片');
       focusRawRole=e.role;focusRawId=e.clip;switchTab('raw',false);
     };
-    $('copyFinalFile').onclick=()=>copyLocalFile('out',e.file,e.id);
+    $('copyFinalFile').onclick=()=>{
+      closeExports();
+      copyLocalFile('out',e.file,e.id);
+    };
     const sync=()=>{
       for(const [kind,id] of [['keep','decideKeep'],['drop','decideDrop']]){
         $(id).classList.toggle('on',e.decision===kind);
@@ -577,11 +594,15 @@ const ReviewDesk=(()=>{
   }
   document.addEventListener('keydown',ev=>{
     if(tab!=='library'||!$('deskPlayer')||document.querySelector('dialog[open]')||ev.metaKey||ev.ctrlKey||ev.altKey||ev.isComposing)return;
+    const menu=root.querySelector('#fileMenu[open],#packMenu[open]');
+    if(menu&&ev.key==='Escape'){
+      ev.preventDefault();closeExports();menu.querySelector('summary').focus();return;
+    }
+    if(menu&&menu.contains(ev.target)&&['ArrowDown','ArrowUp',' '].includes(ev.key))return;
     if(ev.key==='Escape'&&ev.target.id!=='takeSearch'){
       if($('compareVideo')){ReviewPair.close();return}
       if(Endings.exitTrial?.(true))return
-      if($('packMenu').open)$('packMenu').open=false;
-      else if(root.dataset.pane)setPane('');
+      if(root.dataset.pane)setPane('');
       else if(ReviewFolders.selecting)$('bulkExit')?.click();
       else if(theatre)focusMode(false);
       else ev.target.blur();
@@ -599,9 +620,12 @@ const ReviewDesk=(()=>{
     }[ev.key.toLowerCase()];
     if(action){ev.preventDefault();action()}
   });
-  document.addEventListener('click',ev=>{
-    if($('packMenu')?.open&&!ev.target.closest('#packMenu'))$('packMenu').open=false;
+  for(const event of ['click','focusin'])document.addEventListener(event,ev=>{
+    if(tab==='library')closeExports(ev.target);
   });
+  root.addEventListener('toggle',ev=>{
+    if(ev.target.id==='packMenu'&&!ev.target.open&&$('morePacks'))$('morePacks').open=false;
+  },true);
   return {render,leave,resetFilter,noteView,markers,bindDraft,openNotes,preview};
 
 })();

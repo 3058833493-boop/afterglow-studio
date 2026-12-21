@@ -38,6 +38,34 @@ def records(db, kind):
     return ((f, f["file"]) for f in db["exports"])
 
 
+def raw_owner(db, data, ticket, title, poster, task):
+    """An explicit platform ID can group takes. Never infer one from a name."""
+    cid = data.get("characterId")
+    if cid is not None and not isinstance(cid, str):
+        raise ValueError("后台角色 ID 应为文本")
+    cid = (cid or "").strip()
+    if cid and not re.fullmatch(r"[A-Za-z0-9_.-]{1,120}", cid):
+        raise ValueError("请填写角色后台中的角色 ID，不要填写网址")
+    linked = [r for r in db["roles"] if cid and str(r.get("characterId", "")).strip() == cid]
+    if data.get("role"):
+        owner = unique(db["roles"], data["role"])
+        registered = str(owner.get("characterId") or "").strip()
+        if cid and (registered and registered != cid or linked and owner not in linked):
+            raise ValueError("本地角色与后台角色 ID 不一致，请核对后再交付")
+    elif linked:
+        if len(linked) != 1:
+            raise ValueError("同一后台 ID 关联多个本地角色，请用 --role 指定")
+        owner = linked[0]
+    else:
+        name = (task or {}).get("role") or title
+        owner = dict(id="role-" + ticket, name=name, title=title, ref=poster, kind="本地导入",
+                     clips=[], clip="raw-" + ticket, notes=[], history=[], post={})
+        db["roles"].append(owner)
+    if cid and not owner.get("characterId"):
+        owner["characterId"] = cid
+    return owner
+
+
 def register(data, server):
     """The HTTP handler authenticates the caller. No path is accepted over HTTP."""
     kind, ticket = data["kind"], data["ticket"]
@@ -118,14 +146,9 @@ def register(data, server):
                     prompt = take["en"]
             slot["file"] = name
             record_delivery(ref, task, now)
-        if data.get("role"):
-            owner = unique(db["roles"], data["role"])
-        else:
-            owner = dict(id="role-" + ticket, name=title, title=title, ref=poster, kind="本地导入",
-                         clips=[], clip=uid, notes=[], history=[], post={})
-            db["roles"].append(owner)
+        owner = raw_owner(db, data, ticket, title, poster, task)
         owner["clips"].insert(0, dict(**common, **links, file=name, ref=poster, label=title,
-                                      approved=False, model=(slot or {}).get("model") or "本地导入",
+                                      approved=False, rawReview="pending", model=(slot or {}).get("model") or "本地导入",
                                       prompt=prompt))
         images = [(folder, poster, False), (folder, meta["strip"], True)]
         query = "raw=" + owner["id"] + "&clip=" + uid
@@ -135,6 +158,8 @@ def register(data, server):
         if len(pairs) != 1:
             raise ValueError("必须指定唯一的原片 ID，必要时同时指定项目 ID")
         owner, clip = pairs[0]
+        if clip.get("rawReview") == "retake":
+            raise ValueError("该镜头已退回重拍，请交付新原片或先在人物原片中复核")
         raw = clip["meta"]
         if (raw["w"], raw["h"]) != (meta["w"], meta["h"]) or abs(raw["fps"] - meta["fps"]) > .001:
             raise ValueError("成片与原片的画幅、帧率需一致")
@@ -192,6 +217,7 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("--title", required=True)
     parser.add_argument("--role")
+    parser.add_argument("--character-id", help="人物原片对应的后台角色 ID，核实后填写")
     parser.add_argument("--ref")
     parser.add_argument("--task")
     parser.add_argument("--slot", help="将本次原片绑定到任务内尚未交付的视频镜号")
@@ -201,6 +227,8 @@ def main():
     args = parser.parse_args()
     if not args.source.is_file() or args.source.suffix.lower() != ".mp4":
         parser.error("请选择本机 MP4 文件")
+    if args.character_id and args.kind != "raw":
+        parser.error("--character-id 只用于登记人物原片")
     if args.kind == "final" and not args.clip:
         parser.error("成片必须提供 --clip")
     port = int(os.environ.get("STUDIO_PORT", "18474"))
@@ -237,6 +265,7 @@ def main():
             out.close()
             return api("/api/deliver", dict(kind=args.kind, ticket=ticket, title=args.title, sha256=sha,
                        rev=state["rev"], instance=instance, role=args.role, ref=args.ref, task=args.task,
+                       characterId=args.character_id,
                        clip=args.clip, slot=args.slot, startFrame=args.start_frame, endSec=args.end_sec), state["token"])
         finally:
             out.close()

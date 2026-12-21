@@ -579,15 +579,20 @@ const ReviewFolders=(()=>{
       '<button id="bulkExport" aria-live="polite" disabled>导出已选 0</button>'+
       '<button id="bulkExit" title="退出多选 (Esc)" aria-label="退出多选">'+icon('close')+'</button>':
       '<b>成片</b><small>'+visible.length+'</small>'+
-      (current?'<button id="clearFolder" title="清除文件夹筛选 · '+esc(current.name)+'" aria-label="清除文件夹筛选"><span class="scopeName">'+esc(current.name)+'</span><span class="scopeClear">清除筛选</span>'+icon('close')+'</button>':'')+
-      '<button id="multiStart" '+(!visible.length?'disabled':'')+'>'+icon('multi')+'多选</button>';
+      (current?'<button id="clearFolder" title="清除文件夹筛选 · '+esc(current.name)+'" aria-label="清除文件夹筛选"><span class="scopeName">'+esc(current.name)+'</span><span class="scopeClear">清除筛选</span>'+icon('close')+'</button>':'');
     if(current&&!selecting)$('clearFolder').onclick=()=>{active=null;refresh('filter')};
     if(selecting){
       $('bulkAll').onclick=()=>{if(selected.size===visible.length)selected.clear();else ids.forEach(id=>selected.add(id));updateMarks()};
-      $('bulkExit').onclick=()=>{selecting=false;selected.clear();refresh('tools')};
+      $('bulkExit').onclick=()=>{selecting=false;selected.clear();refresh('tools');$('packMenu').querySelector('summary').focus({preventScroll:true})};
       $('bulkMove').onclick=()=>moveMenu([...selected]);
       $('bulkExport').onclick=()=>exportSelected(visible);
-    }else $('multiStart').onclick=()=>{selecting=true;refresh('tools')};
+    }else{
+      $('multiStart').disabled=!visible.length;
+      $('multiStart').onclick=()=>{
+        $('packMenu').open=false;
+        selecting=true;refresh('tools');$('bulkAll')?.focus({preventScroll:true});
+      };
+    }
     updateMarks();
   }
   return {payload,subset,render,choice,bindCard,reset,nameLookup,filmLabels,filmName,exportName,exportGroup,
