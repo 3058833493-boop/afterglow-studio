@@ -1,30 +1,54 @@
-/* A single compact list holds both the selection and its remake notes. */
+/* Remake review: persistent source, readable brief, compact filmstrip. */
 #refs:not([hidden]){
- display:grid;grid-template-columns:minmax(0,1fr) clamp(352px,29vw,456px);
- grid-template-rows:minmax(0,1fr);height:calc(100dvh - var(--bar));min-height:390px
+ --rail:clamp(72px,7.6vw,100px);--gap:clamp(16px,2.4vw,42px);
+ display:grid;grid-template-columns:var(--rail) minmax(0,42fr) minmax(0,58fr);
+ grid-template-rows:minmax(0,1fr);height:calc(100dvh - var(--bar));min-height:386px;
+ position:relative;background:#111214;isolation:isolate
 }
-#refs .refPlayerHost{min-width:0;min-height:0}
-#refs .filmStage{padding:15px clamp(12px,1.5vw,23px);gap:12px;min-height:0;height:100%}
-#refs .filmStage .viewer-bar{gap:6px;flex-wrap:wrap;flex-shrink:0}
-#refs .viewer-bar>span{font-size:13px;letter-spacing:.25px;flex-shrink:0}
-#refs .viewer-bar .row{gap:5px;flex-wrap:wrap}
-#refs .viewer-bar :is(button,a){font-size:12px;padding:5px 7px;gap:5px}
-#refs .viewer-bar i svg{width:14px;height:14px}
-#refs .filmView{overflow:hidden}
-#refs .refSource{display:grid;gap:4px;min-width:0;padding:0 4px 2px;text-align:center}
-#refs .refSource strong{font-size:13px;font-weight:540;color:#e4e4e8;line-height:1.45;overflow-wrap:anywhere}
-#refs .refSource small{font-size:11px;color:#989aa5;overflow-wrap:anywhere}
+#refs :is(button,summary):focus-visible{outline:2px solid var(--hot);outline-offset:-2px}
 #refs .refNav{
- --edge:clamp(12px,1.15vw,20px);grid-area:auto;position:static;order:0;height:100%;max-height:none;
- padding:0;gap:0;overflow:hidden;background:#161719;border-left:1px solid var(--rule)
+ grid-area:1/1;position:relative;z-index:5;width:var(--rail);height:100%;min-height:0;max-height:none;
+ overflow:hidden;padding:0;gap:0;background:#101113;border:0;border-right:1px solid var(--rule)
 }
-#refs .refNav :is(button,summary):focus-visible{outline:2px solid var(--hot);outline-offset:-2px}
-#refs .refHeading{display:flex;align-items:center;gap:5px;flex:none;padding:12px var(--edge)}
-#refs .refHeading h2{margin-right:auto;font-size:15px;font-weight:600}
-#refs .refHeading small{font-size:12px;font-variant-numeric:tabular-nums}
-#refs .refHeading .icon{color:#c7c7cc}
-#refs .refHeading .icon[aria-expanded=true],#refs .refHeading .icon.on{color:var(--hot);background:#392b25}
-#refs #refSearch{width:auto;margin:0 var(--edge) 11px;flex:none;padding:7px 10px;font-size:13px}
+#refs .refHeading{display:flex;align-items:center;justify-content:center;gap:4px;flex:none;padding:12px 0 9px}
+#refs #refFind svg{width:19px;height:19px}
+#refs .refNav:not(.expanded) :is(#refFilter,#refDismiss,#refFilterBox,.refNames,.refResults,#refImport span,.empty){display:none}
+#refs .refNav .refList{
+ display:flex;flex:1;flex-flow:column nowrap;align-items:stretch;min-height:0;max-height:none;
+ gap:12px;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;overflow-anchor:none;padding:4px 10px 12px
+}
+#refs .refList::-webkit-scrollbar{display:none}
+#refs .refCard{display:flex;flex:none;height:auto;width:100%;min-width:0;padding:0;gap:12px;background:none;border:0;text-align:left}
+#refs .refCover{
+ width:100%;position:relative;display:grid;place-items:center;flex:none;aspect-ratio: .81;
+ overflow:hidden;background:#202125;color:#8d909a;border-radius:8px
+}
+#refs .refCover :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 36%;pointer-events:none}
+#refs .refCover>span{position:absolute;inset:auto 0 0;padding:10px 6px 4px;background:linear-gradient(transparent,#08080bce);text-align:right;color:white;font-variant-numeric:tabular-nums;font-size:12px;text-shadow:0 1px 3px #000}
+#refs .refCover:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #ffffff1f;border-radius:inherit}
+#refs .refCard:hover .refCover:after{box-shadow:inset 0 0 0 2px #ffffff80}
+#refs .refCard[aria-pressed=true] .refCover:after{box-shadow:inset 0 0 0 3px var(--hot)}
+#refs #refImport{order:4;flex:none;align-self:center;margin:8px auto 12px;padding:3px 7px;font-size:19px;line-height:1.25;border:1px solid #393a3f}
+#refs #refImport span{font-size:13px}
+#refs.refDragging:after,#refs.refImportBusy:after{content:"松开导入参考视频";position:absolute;inset:8px;z-index:8;display:grid;place-items:center;pointer-events:none;color:var(--hot);font-size:18px;background:#111215df;border:1px dashed;border-radius:10px}
+#refs.refImportBusy:after{content:"正在核对并导入本地视频…"}
+#refs .refNav.expanded{--edge:14px;width:min(395px,90vw);background:#191a1d;box-shadow:8px 0 30px #0007}
+#refs .expanded .refHeading{padding:12px var(--edge)}
+#refs .expanded .icon{flex:none}
+#refs .expanded #refFind{display:none}
+#refs #refSearch{font-size:14px;height:36px}
+#refs #refDismiss{font-size:22px}
+#refs .refResults{display:flex;align-items:center;justify-content:space-between;padding:0 15px 8px;color:#bbbcc4;font-size:13px}
+#refs .refResults #refCount:before{content:"模仿参考　"}
+#refs .expanded .refList{gap:0;padding:0 8px;scrollbar-width:thin}
+#refs .expanded .refCard{padding:7px;justify-content:flex-start;border-radius:7px}
+#refs .expanded .refCard[aria-pressed=true]{background:#34302f}
+#refs .expanded .refCard:hover{background:#ffffff09}
+#refs .expanded .refCover{width:46px}
+#refs .refNames{display:grid;gap:3px;min-width:0}
+#refs .refNames :is(b,small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#refs .refNames b{font-size:14px;font-weight:510;color:var(--ink)}
+#refs .expanded #refImport{width:calc(100% - 28px);padding:7px}
 #refs #refFilterBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px;padding:0 var(--edge) 12px;flex:none}
 #refs #refFilterBox label{position:relative;display:block;min-width:0;font-size:11px;color:#a5a6ad}
 #refs #refFilterBox select,#refs #refVersion{
@@ -43,70 +67,80 @@
  #refs #refFilterBox select{appearance:auto;padding-right:6px}
  #refs #refFilterBox label::after{display:none}
 }
-#refs .refList{gap:0;padding:0 0 10px;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none}
-#refs .refEntry{flex:none;min-width:0;border-top:1px solid #ffffff0e}
-#refs .refEntry.active{background:#262526;box-shadow:inset 3px 0 var(--hot)}
-#refs .refCard{
- display:grid;grid-template-columns:12px 48px minmax(0,1fr) auto;align-items:center;gap:10px;
- width:100%;min-width:0;text-align:left;border:none;border-radius:0;
- padding:11px var(--edge);color:#efeff2;white-space:normal
+
+#refs .refPlayerHost{grid-area:1/2;min-height:0;min-width:0}
+#refs .refPlayerHost .filmStage{display:flex;flex-direction:column;background:#101113;padding:12px clamp(12px,2vw,30px) 14px;gap:12px;height:100%;min-height:0;min-width:0;overflow:visible}
+#refs .filmStage .viewer-bar{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:32px;flex:none;position:relative;z-index:2}
+#refs .filmStage .viewer-bar>span{font-size:16px;font-weight:570;color:#efeff2;margin-right:auto}
+#refs .filmView{min-width:0;min-height:0;flex:1;overflow:hidden}
+#refs #refVideo{display:block;object-fit:contain;height:100%;width:auto;max-width:100%;background:#0c0d0f;border-radius:8px}
+#refs .refSource{text-align:center;flex:none;font-size:13px;color:#d4d4da;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#refs .refPreviewWrap{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#refs .refReader{grid-area:1/3;display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;position:relative;border-left:1px solid var(--rule);background:#141517}
+#refs #refInfo{grid-area:1/1;display:block;overflow:auto;height:auto;max-height:none;min-height:0;min-width:0;padding:0 var(--gap) 18px;background:none;border:0;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:#414249 transparent}
+#refs .refTitle,#refs .refPromptHead,#refs .refActionRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+#refs .refTitle{padding:20px 0 16px;border-bottom:1px solid #303136}
+#refs .refTitle h2{font-size:clamp(21px,2.1vw,32px);font-weight:660;line-height:1.25;letter-spacing:-.45px}
+#refs #refIndex{font-variant-numeric:tabular-nums;font-size:15px;color:#b3b4bd;flex:none}
+#refs .refPromptHead{padding:14px 0 10px}
+#refs .refPromptHead h3{font-size:clamp(18px,1.7vw,22px);font-weight:620}
+#refs #refSize{font-size:17px;padding:2px 6px;color:#cccdd5}
+#refs .refPromptText{font-size:var(--ref-text,16px);line-height:1.73;letter-spacing:.12px;color:#f2f2f4}
+#refs .refPromptText p{margin:0;white-space:normal}
+#refs .refPromptText p+p{padding-top:18px;margin-top:18px;border-top:1px solid #ffffff14;color:#e5e5ea;letter-spacing:0;line-height:1.6}
+#refs .refRead{margin-top:22px}
+#refs .refRead details{border-top:1px solid #34353a;font-size:15px;line-height:1.75;color:#c9c9d0}
+#refs .refRead summary{cursor:pointer;padding:12px 0;color:#eeeeef;font-weight:550;font-size:16px}
+#refs .refRead summary::marker{color:#aaabb3;font-size:.88em}
+#refs .refRead summary:hover{color:var(--hot)}
+#refs .refRead dl,#refs .refRead p{margin:0 0 14px;white-space:pre-wrap}
+#refs .refRead dt{font-size:13px;color:var(--hot)}
+#refs .refRead dd{margin:2px 0 14px}
+#refs .refActions{grid-area:2/1;padding:12px var(--gap) 15px;position:relative;border-top:1px solid #ffffff0e;background:#161719}
+#refs #refNoteInput{font-size:15px;margin-bottom:12px;height:95px;max-height:20dvh}
+#refs #refWrite{padding:8px 5px;color:#e5e5eb;margin-left:-5px}
+#refs #refWrite[aria-expanded=true]{color:var(--hot)}
+#refs .refLinks{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:66%;overflow-x:auto;scrollbar-width:none}
+#refs .refLinks :is(button,a){padding:4px 6px;color:#dddde3;font-size:13px}
+#refs .refLinks #refVersion{width:105px}
+#refs .refSend{display:flex;align-items:stretch;position:relative}
+#refs #copyRefPrompt{padding:8px 14px;border-radius:8px 0 0 8px;font-size:15px;font-weight:600}
+#refs #refMenu,#refs #refNext{position:relative}
+#refs :is(#refMenu,#refNext) summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;border-radius:7px;width:34px;height:32px}
+#refs :is(#refMenu,#refNext) summary::-webkit-details-marker{display:none}
+#refs #refMenu summary{color:#c8c9cf;letter-spacing:2px}
+#refs #refMenu summary:hover,#refs #refMenu[open] summary{background:#2b2c30}
+#refs #refNext summary{height:100%;color:#1d1411;background:var(--hot);border-radius:0 8px 8px 0;border-left:1px solid #3f201c33}
+#refs #refNext summary:hover{filter:brightness(1.1)}
+#refs #refNext summary:before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
+#refs #refNext summary i{display:none}
+#refs :is(#refMenu,#refNext)>div{position:absolute;z-index:4;right:0;top:calc(100% + 6px);width:max-content;padding:5px;background:#242529;border:1px solid #404147;box-shadow:0 10px 28px #0007;border-radius:10px}
+#refs #refNext>div{bottom:calc(100% + 8px);top:auto}
+#refs :is(#refMenu,#refNext) :is(button,a){font-size:14px;padding:8px 12px;justify-content:flex-start;width:100%}
+@media(max-width:940px){
+ #refs:not([hidden]){--rail:66px;--gap:14px;grid-template-columns:var(--rail) minmax(0,39fr) minmax(0,61fr)}
+ #refs .refNav .refList{padding-inline:7px}
+ #refs .refTitle{padding:14px 0 12px}
+ #refs .refLinks :is(button,a){font-size:12px}
+ #refs .refActions{padding-block:9px}
+ #refs #copyRefPrompt{font-size:14px;padding:8px 10px}
 }
-#refs .refCard:hover{background:#ffffff06}
-#refs .refCard>i{color:#96979f}
-#refs .refCard>i svg{width:13px;height:13px}
-#refs .refCard[aria-expanded=true]>i{color:var(--hot);transform:rotate(90deg)}
-#refs .refCover{
- display:grid;place-items:center;position:relative;height:48px;overflow:hidden;
- background:#101114;color:#94959c;border-radius:5px
+@media(max-width:720px){
+ #refs:not([hidden]){--rail:59px;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(180px,40%) minmax(0,1fr);min-height:574px}
+ #refs .refNav{grid-row:1 / 3}
+ #refs .refReader{grid-area:2/2;border-left:0;border-top:1px solid var(--rule)}
+ #refs .refPlayerHost .filmStage{position:relative;gap:5px;padding:6px 10px 7px}
+ #refs .filmStage .viewer-bar{min-height:27px}
+ #refs .refSource{font-size:11px}
+ #refs .refTitle{padding:12px 0}
+ #refs .refTitle h2{font-size:19px}
+ #refs .refPromptHead{padding:9px 0}
+ #refs .refActionRow{gap:4px}
+ #refs #refWrite span{font-size:12px}
+ #refs #copyRefPrompt{padding:8px 7px;font-size:13px}
 }
-#refs .refCover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;background:#101114}
-#refs .refNames,#refs .refStats{display:grid;min-width:0;gap:4px}
-#refs .refNames>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#refs .refNames b{font-size:13px;font-weight:580;line-height:1.45}
-#refs .active .refNames b{white-space:normal;overflow-wrap:anywhere;color:white}
-#refs .refNames small,#refs .refStats time{font-size:11px;font-weight:400;color:#a6a7af}
-#refs .refStats{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-#refs .refStats small{color:#92d4b8;font-weight:500;font-size:10px}
-#refs #refInfo{padding:0 var(--edge) 12px calc(var(--edge) + 22px);overflow-wrap:anywhere}
-#refs .refHook,#refs .refDirection{font-size:12px;line-height:1.6;color:#c4c5cb;margin:0 0 5px;white-space:pre-line}
-#refs .refHook b{color:#ebc1aa;font-size:11px;margin-right:8px;font-weight:600}
-#refs .refTools{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin-top:6px}
-#refs .refTools button{
- display:inline-flex;gap:5px;font-size:12px;line-height:1.5;color:#dcdbdf;
- border:0;padding:5px 0;background:none
-}
-#refs .refTools button:hover{text-decoration:underline;text-underline-offset:4px}
-#refs #copyRefPrompt,#refs .refTools button:hover,#refs #refWrite[aria-expanded=true]{color:var(--hot)}
-#refs .refTools svg{width:14px;height:14px}
-#refs #refNoteInput{font-size:13px;margin:6px 0 10px;background:#151618;min-height:62px}
-#refs .refRead{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 15px;margin-top:3px}
-#refs .refRead details[open]{width:100%}
-#refs .refRead summary{font-size:11px;line-height:1.8;color:#aaabb3;cursor:pointer}
-#refs .refRead summary:hover{color:white}
-#refs .refPromptText,#refs .refRead dl{
- margin:7px 0 6px;max-height:min(42dvh,420px);overflow:auto;scrollbar-width:thin;
- scrollbar-color:#4c4d53 transparent;padding:0 6px 0 0
-}
-#refs .refRead dt{font-size:11px;color:#a4a6ad;margin-top:8px}
-#refs .refRead dt:first-child{margin-top:0}
-#refs .refRead dd,#refs .refPromptText{white-space:pre-wrap;font-size:12px;line-height:1.65;color:#dedee4}
-#refs .refRead dd{margin:4px 0 0}
-@media(max-width:900px){
- #refs:not([hidden]){grid-template-columns:minmax(0,1fr) 328px}
- #refs .viewer-bar :is(button,a){font-size:11px;padding:5px 6px}
- #refs .viewer-bar i{display:none}
- #refs .refSource small{display:none}
- #refs .refTools{column-gap:10px}
-}
-@media(max-width:680px){
- #refs:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(244px,44dvh) minmax(0,1fr);min-height:540px}
- #refs .filmStage{padding:7px 10px;gap:6px}
- #refs .viewer-bar>span,#refs .refSource strong{font-size:11px}
- #refs .refSource strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
- #refs .filmStage .viewer-bar :is(button,a){padding:4px 6px}
- #refs .refNav{border-left:0;border-top:1px solid var(--rule)}
- #refs .refHeading{padding-block:6px}
- #refs .refCard{padding-block:8px}
- #refs .refList{overscroll-behavior:auto}
- #refs .refRead dl,#refs .refPromptText{max-height:24dvh}
+@media(max-width:420px){
+ #refs:not([hidden]){--gap:10px}
+ #refs .refActionRow i{display:none}
+ #refs .refTitle h2{font-size:17px}
 }

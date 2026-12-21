@@ -1,6 +1,487 @@
 {
   "rev": 0,
-  "roles": [],
-  "exports": [],
-  "references": []
+  "roles": [
+    {
+      "id": "dominic",
+      "name": "Dominic Slaughter",
+      "title": "墓里是谁",
+      "kind": "示例短片",
+      "ref": "demo-dominic.jpg",
+      "clip": "shot-dominic",
+      "refAd": "ref-real-candid-xmas.mp4",
+      "clips": [
+        {
+          "id": "shot-dominic",
+          "ref": "demo-dominic.jpg",
+          "file": "demo-dominic-raw.mp4",
+          "label": "扯领带、解扣、走近",
+          "referenceId": "v3-top2-dominic-slaughter",
+          "model": "复用原片",
+          "meta": {
+            "w": 1080,
+            "h": 1920,
+            "fps": 24,
+            "rate": "24/1",
+            "frames": 120,
+            "duration": 5,
+            "gaps": 0,
+            "bytes": 3326391,
+            "codec": "h264",
+            "strip": "demo-dominic-raw-strip.jpg"
+          },
+          "approved": true,
+          "at": null,
+          "prompt": "Dominic 身穿白衬衫，松开领带，解开纽扣，然后朝镜头走近。\n\nDominic wears a white dress shirt. He loosens his tie, unbuttons the shirt and walks toward the camera."
+        }
+      ],
+      "notes": [],
+      "history": [],
+      "post": {}
+    },
+    {
+      "id": "reyes",
+      "name": "Reyes Brothers",
+      "title": "两条消息",
+      "kind": "示例短片",
+      "ref": "demo-reyes.jpg",
+      "clip": "shot-reyes",
+      "refAd": "ref-real-gallery.mp4",
+      "clips": [
+        {
+          "id": "shot-reyes",
+          "ref": "demo-reyes.jpg",
+          "file": "demo-reyes-raw.mp4",
+          "label": "双人卡点 · 无字底片",
+          "referenceId": "v3-top4-reyes-brothers",
+          "model": "多镜头原速剪辑 · 无字无声",
+          "meta": {
+            "w": 1080,
+            "h": 1920,
+            "fps": 24,
+            "rate": "24/1",
+            "frames": 180,
+            "duration": 7.5,
+            "gaps": 0,
+            "bytes": 14004754,
+            "codec": "h264",
+            "strip": "demo-reyes-raw-strip.jpg"
+          },
+          "approved": true,
+          "at": null,
+          "prompt": "Derek 和 Liam 交替出镜，最后以双人分屏收尾。保持每秒 24 帧的原速，画面无字，音轨留空。\n\nAlternate between Derek and Liam, then end with both men in split screen. Keep the footage at its original 24 fps with no text or audio."
+        }
+      ],
+      "notes": [],
+      "history": [],
+      "post": {}
+    }
+  ],
+  "exports": [
+    {
+      "id": "demo-dominic",
+      "role": "dominic",
+      "clip": "shot-dominic",
+      "name": "Dominic Slaughter · V4 墓里是谁",
+      "file": "demo-dominic.mp4",
+      "batch": "示例短片",
+      "tail": 36,
+      "meta": {
+        "w": 1080,
+        "h": 1920,
+        "fps": 24.0,
+        "rate": "24/1",
+        "frames": 156,
+        "duration": 6.5,
+        "gaps": 0,
+        "bytes": 6779800,
+        "codec": "h264"
+      },
+      "decision": "",
+      "at": null,
+      "settings": {
+        "lines": "BLACKWOOD   /   1:20 AM\nHe faked my death.\nSix months ago.",
+        "cta": "Chat with Dominic",
+        "endRange": [
+          4.75,
+          6.5
+        ],
+        "endSec": 1.75,
+        "sourceModel": "复用原片、原声与配乐，重剪字幕和片尾",
+        "referenceId": "v3-top2-dominic-slaughter",
+        "referenceFile": "ref-real-candid-xmas.mp4",
+        "music": true,
+        "tail": true,
+        "copy": true,
+        "rain": false,
+        "logo": true,
+        "bubble": true,
+        "endingStyle": "花体纵排选项",
+        "endingDescription": "Dominic 走近时原镜逐渐虚化，两个回应接香槟金聊天入口。",
+        "label": "Afterglow",
+        "endBrand": "Afterglow",
+        "sourceRangeFrames": [
+          0,
+          120
+        ],
+        "copyPages": [
+          {
+            "frame": 0,
+            "at": 0.0,
+            "lines": "BLACKWOOD   /   1:20 AM\nHe faked my death.\nSix months ago."
+          },
+          {
+            "frame": 54,
+            "at": 2.25,
+            "lines": "Dominic\nCome here."
+          },
+          {
+            "frame": 87,
+            "at": 3.625,
+            "lines": "Dominic\nI didn’t ask twice."
+          }
+        ]
+      }
+    },
+    {
+      "id": "demo-reyes",
+      "role": "reyes",
+      "clip": "shot-reyes",
+      "name": "Reyes Brothers · V1 两条消息",
+      "file": "demo-reyes.mp4",
+      "batch": "示例短片",
+      "tail": 0,
+      "meta": {
+        "w": 1080,
+        "h": 1920,
+        "fps": 24.0,
+        "rate": "24/1",
+        "frames": 180,
+        "duration": 7.5,
+        "gaps": 0,
+        "bytes": 13071416,
+        "codec": "h264"
+      },
+      "decision": "",
+      "at": null,
+      "settings": {
+        "lines": "1:18 AM\nThey both texted.",
+        "cta": "Who do you text back?",
+        "endRange": [
+          5.625,
+          7.5
+        ],
+        "endSec": 1.875,
+        "sourceModel": "本地 1080P 原片混剪 · 128 BPM",
+        "referenceId": "v3-top4-reyes-brothers",
+        "referenceFile": "ref-real-gallery.mp4",
+        "music": true,
+        "tail": true,
+        "copy": true,
+        "rain": false,
+        "logo": true,
+        "bubble": true,
+        "endingStyle": "双人动态分屏",
+        "endingCategory": "多人",
+        "endingDescription": "Derek 和 Liam 的短信交错出现，末拍两人同屏继续靠近。两侧分别保留角色名和选择入口。",
+        "label": "Afterglow",
+        "endBrand": "Afterglow",
+        "sourceRangeFrames": [
+          0,
+          180
+        ],
+        "copyPages": [
+          {
+            "frame": 0,
+            "endFrame": 45,
+            "at": 0.0,
+            "until": 1.875,
+            "lines": "1:18 AM\nThey both texted."
+          },
+          {
+            "frame": 90,
+            "endFrame": 112,
+            "at": 3.75,
+            "until": 4.666666666666667,
+            "lines": "Derek · Come downstairs."
+          },
+          {
+            "frame": 112,
+            "endFrame": 135,
+            "at": 4.666666666666667,
+            "until": 5.625,
+            "lines": "Liam · Drink with me?"
+          },
+          {
+            "frame": 135,
+            "endFrame": 180,
+            "at": 5.625,
+            "until": 7.5,
+            "lines": "Who do you text back?"
+          }
+        ]
+      }
+    }
+  ],
+  "references": [
+    {
+      "id": "v3-top1-enzo-bellini",
+      "title": "Enzo Bellini · 晨光里的咬痕",
+      "category": "悬念特写",
+      "competitor": "Afterglow",
+      "audience": "女性向",
+      "platforms": "原视频：Dominic 的电话",
+      "video": "ref-real-dominic.mp4",
+      "meta": {
+        "w": 432,
+        "h": 768,
+        "fps": 30,
+        "rate": "30/1",
+        "frames": 1284,
+        "duration": 42.8,
+        "gaps": 0,
+        "bytes": 1502089,
+        "codec": "h264"
+      },
+      "hook": "晨光照进卧室，你刚伸手去拿手机，Enzo 就把你拉了回来。",
+      "match": {
+        "character": "Enzo Bellini",
+        "direction": "把前奏压到半秒，用锁骨上的咬痕代替解释，再让对白接住这个细节。",
+        "remakePrompt": "把你和 Enzo Bellini 共度一夜后的清晨剪成 16 秒竖屏短片。米兰顶层公寓里，晨光透过百叶窗落在黑色丝绸床单上。你正伸手摸手机想悄悄离开，前半秒就让观众看清 Enzo 的肩臂纹身和左锁骨上新鲜的暗红咬痕，3 秒内他已把你拉回怀里。接着沿用同一张脸、光线和姿势续拍近景，28 岁的意大利男人上身赤裸，深棕卷发微乱，拇指缓缓擦过咬痕一次，嘴角轻扬，呼吸放慢，身体靠近，深绿色眼睛直视镜头。两段写实原片各 5 秒，按 9∶16、1080P、24fps 拍摄，动作接成连续的 10 秒。原片无声，画面不带文字、界面或标识，后期再用气泡接入他在站内的真实开场白，补齐字幕、品牌标识和声音。\n\nCut a 16-second vertical spot about the morning after a one-night stand with Enzo Bellini. In a Milan penthouse, morning light falls through Venetian blinds onto black silk sheets. You reach for your phone to slip away. Show the tattoos on Enzo’s shoulder and arm and the fresh, dark red bite mark on his left collarbone within the first half-second. By three seconds he’s pulled you back against his chest. Continue in close-up, matching his face, position and the light. The shirtless 28-year-old Italian has tousled dark brown waves. He brushes his thumb over the mark once, lets one corner of his mouth lift, slows his breathing and leans in, his deep green eyes fixed on the lens. Shoot two photorealistic five-second takes in vertical 9:16 at 1080p and 24 fps, matching the action across all ten seconds. Keep the footage silent and free of text, interface elements and logos. In post, bring in his actual opening line from the app as a chat bubble and add captions, branding and sound."
+      }
+    },
+    {
+      "id": "v3-top2-dominic-slaughter",
+      "title": "Dominic Slaughter · 凌晨一点二十",
+      "category": "偷拍被发现",
+      "competitor": "情景短片",
+      "audience": "女性向",
+      "platforms": "原视频：圣诞夜的厨房",
+      "video": "ref-real-candid-xmas.mp4",
+      "meta": {
+        "w": 432,
+        "h": 768,
+        "fps": 24,
+        "rate": "24/1",
+        "frames": 216,
+        "duration": 9,
+        "gaps": 0,
+        "bytes": 349385,
+        "codec": "h264"
+      },
+      "hook": "Dominic 松开领带，解开几颗纽扣，突然看向你。",
+      "match": {
+        "character": "Dominic Slaughter",
+        "direction": "保留从日常动作转为直视镜头的停顿，让他走近时再出现第一句消息。",
+        "remakePrompt": "剪一条 15 秒的 Dominic Slaughter 第一人称短片。凌晨 1 点 20 分，他刚回到黑木庄园，你被困在这里已是第六个月。用指定首帧从低处仰拍，主卧的琥珀色壁灯照着深色木墙，保留细腻的 35 毫米胶片颗粒。34 岁、身高 6 英尺 8 英寸的 Dominic 黑发披肩，眼睛碧绿，戴银色唇环，白衬衫领口已敞开，袖子卷起。前 3.5 秒抓住他发现你在偷拍的瞬间。他一把扯下黑丝领带丢开，再解开衬衫纽扣，露出胸口和前臂的黑红蛇纹，摘表转身。低机位连拍他一步步走近，直至宽肩占满前景，始终冷静地俯视镜头。每段原片 5 秒，写实竖屏 9∶16、1080P、24fps，无声、无文字、界面、标识或雨滴。后期用克制的文案交代处境，按 Meta 广告规范处理字幕、气泡、品牌标识和声音。\n\nCut a 15-second first-person spot for Dominic Slaughter. It’s 1:20 a.m. and he’s just returned to Blackwood Manor, where you’ve been held for six months. Start from the supplied low-angle frame in the master bedroom, with amber sconces on dark wood panels and fine 35 mm grain. Dominic is 34 and 6'8\", with long black hair past his shoulders, emerald eyes and a silver lip ring. His white shirt is already open at the collar, sleeves rolled up. In the first 3.5 seconds, catch the moment he spots you filming him. He pulls off his black silk tie and drops it, undoes his shirt further to show the black and red snake tattoos across his chest and forearms, slips off his watch and turns. Stay low in one continuous take as he walks deliberately toward you, calmly looking down at the lens until his broad shoulders fill the foreground. Shoot photorealistic five-second takes in vertical 9:16 at 1080p and 24 fps, with no sound, text, interface, logos or raindrops. In post, establish the situation in understated copy and keep captions, chat bubbles, branding and sound suitable for Meta ads."
+      }
+    },
+    {
+      "id": "v3-top4-reyes-brothers",
+      "title": "Reyes Brothers · 车库里的四兄弟",
+      "category": "群像卡点",
+      "competitor": "情景短片",
+      "audience": "女性向",
+      "platforms": "原视频：从画廊走进现实",
+      "video": "ref-real-gallery.mp4",
+      "meta": {
+        "w": 432,
+        "h": 768,
+        "fps": 30,
+        "rate": "30/1",
+        "frames": 427,
+        "duration": 14.23333,
+        "gaps": 0,
+        "bytes": 562292,
+        "codec": "h264"
+      },
+      "hook": "Derek 在车库里脱下汗湿的背心，鼓点一响，另外三人依次入画。",
+      "match": {
+        "character": "Reyes Brothers",
+        "direction": "借用画廊的人物接力节奏。每次切换只交代一个人的动作，最后再让观众选边。",
+        "remakePrompt": "剪一条 16 秒的 Reyes 兄弟短片。前 8 秒让四个继兄 Derek、Liam、Noah 和 Mark 踩着鼓点依次亮相。开头 2.2 秒从 Derek 的指定首帧接起，车库里钨丝灯光暖而暗，24 岁的他留着寸头，眉间有疤，单手把汗湿的紧身黑背心从头顶彻底扯下甩开，胸前和花臂上的汗光跟着动作一闪，他直盯镜头迈近。切到 Liam 的指定首帧，26 岁的他在昏暗吧台放下加冰的威士忌，单手再拉开黑丝衬衫的衣襟，露出锁骨，眼睛微眯，带着一丝坏笑俯身靠近。Noah 和 Mark 的镜头延续同一节拍。第 8 至 13.5 秒用气泡展开四个继兄围绕你几点必须回家的争执。每段写实原片 5 秒，竖屏 9∶16、1080P、24fps，各自保持首帧造型，画面不含文字、界面或标识，原片无声，后期统一添加字幕、气泡、品牌标识和声音。\n\nCut a 16-second spot for the Reyes Brothers. In the first eight seconds, introduce your four stepbrothers, Derek, Liam, Noah and Mark, with quick cuts on the drums. Open on Derek’s supplied frame for 2.2 seconds. Under warm, low tungsten light in the garage, the 24-year-old with a buzz cut and a scar through his brow pulls his sweat-soaked black tank all the way over his head with one hand and tosses it aside. Light catches the sweat on his tattooed chest and arms as he steps forward, eyes fixed on the lens. Cut to Liam’s supplied frame at a dim lounge bar. The 26-year-old sets down his whiskey on the rocks, draws his black silk shirt open a little wider with one hand to reveal his collarbone, narrows his eyes and leans in with a sly half-smile. Keep Noah and Mark on the same beat. From 8 to 13.5 seconds, use chat bubbles to let all four stepbrothers weigh in on your curfew. Shoot photorealistic five-second takes in vertical 9:16 at 1080p and 24 fps. Match each man to his own starting frame. Keep the footage silent and free of text, interface elements and logos. Add captions, chat bubbles, branding and sound in post."
+      }
+    },
+    {
+      "id": "v3-top5-enzo-moretti-maid",
+      "title": "Enzo Moretti · 再给你一次机会",
+      "category": "答错重试",
+      "competitor": "情景短片",
+      "audience": "女性向",
+      "platforms": "原视频：Dante 的追问",
+      "video": "ref-real-nuannuan-dante.mp4",
+      "meta": {
+        "w": 432,
+        "h": 768,
+        "fps": 24,
+        "rate": "24/1",
+        "frames": 456,
+        "duration": 19,
+        "gaps": 0,
+        "bytes": 428944,
+        "codec": "h264"
+      },
+      "hook": "午后的书房里，Enzo 扯松领口，抬眼示意你靠近。",
+      "match": {
+        "character": "Enzo Moretti",
+        "direction": "先让观众作答。用他的动作提示回答有误，再把输入机会交还给观众。",
+        "remakePrompt": "从女佣的视角剪一条 16 秒的 Enzo Moretti 短片。指定首帧里，午后金色斜阳穿过高窗百叶，照进红木书房，画面带细腻的 35 毫米胶片颗粒。32 岁、身高 6 英尺 4 英寸的意大利黑手党首领靠在深色皮椅上，黑发浓密，肤色小麦，颈部、胸口和前臂布满深色纹身，敞领黑衬衫下露出金吊坠，腕上戴金表，一条黑背带已经滑落。前 3.2 秒他慢慢拨下另一条背带，扯松衣领露出更多纹身，前臂撑上桌面，抬起近乎黑色的眼睛，嘴角略扬，用两根手指招你靠近。接着让观众的第一次回答触发「答错了」，给一次重新回答的机会。每段写实原片 5 秒，竖屏 9∶16、1080P、24fps，无声、无文字、界面或标识。答错重试、气泡、字幕、品牌标识及声音都在后期制作。\n\nCut a 16-second spot from the perspective of Enzo Moretti’s maid. In the supplied opening frame, golden afternoon light slants through tall blinds into a mahogany study with fine 35 mm grain. The 32-year-old, 6'4\" Italian mob boss sits back in a dark leather chair. He has thick black hair, tan skin and dark tattoos across his neck, chest and forearms. A gold medallion shows beneath his open black shirt, a gold watch circles his wrist and one black suspender strap has already slipped off. In the first 3.2 seconds he slowly slides the other strap off, loosens his collar to show more ink and rests his forearm on the desk. He looks up with nearly black eyes, gives a slight half-smile and beckons you closer with two fingers. Have the viewer’s first reply trigger “Wrong answer” and offer one more chance to respond. Shoot photorealistic five-second takes in vertical 9:16 at 1080p and 24 fps. Keep the footage silent and free of text, interface elements and logos. Add the retry interaction, chat bubbles, captions, branding and sound in post."
+      }
+    },
+    {
+      "id": "v3-top6-ellis",
+      "title": "Ellis · 闺蜜的周末提议",
+      "category": "短信反转",
+      "competitor": "Afterglow",
+      "audience": "女性向",
+      "platforms": "原视频：发错号码",
+      "video": "ref-real-leonardo-homesafe.mp4",
+      "meta": {
+        "w": 432,
+        "h": 768,
+        "fps": 24,
+        "rate": "24/1",
+        "frames": 336,
+        "duration": 14,
+        "gaps": 0,
+        "bytes": 329699,
+        "codec": "h264"
+      },
+      "hook": "Ellis 靠着沙发，手指拨弄银链。听见闺蜜的话，他抬起了眼睛。",
+      "match": {
+        "character": "Ellis",
+        "direction": "用两三条短消息交代她的提议，停在 Ellis 出乎意料的回答上。",
+        "remakePrompt": "把 Ellis Fawkes 的派对故事剪成 15 秒，沿用《Home Safe》短气泡快速反转的节奏。指定首帧在大学生聚会的沙发角落，暗琥珀色灯光混着一点洋红，保留细微的 35 毫米胶片颗粒。23 岁、身高 6 英尺 1 英寸的大四学生 Ellis 赤着上身懒懒靠在深色沙发上，凌乱的深棕卷发垂在榛绿色眼睛前，上臂有黑色鲨鱼纹身，戴粗银链和金戒指。前 3.2 秒，涂黑指甲的手指沿着银链轻轻滑过，他冷淡地往旁边瞥了一眼，随后俯身靠近镜头，眼神落回你身上，嘴角微微扬起。接着让闺蜜当面提出「周末能不能把你男朋友借给我？」，用几条短消息让 Ellis 立刻表明他站在你这边。每段写实原片 5 秒，竖屏 9∶16、1080P、24fps，无声、无文字、界面或标识。字幕、气泡、品牌标识和声音后期再加。\n\nCut Ellis Fawkes’s house party story into a 15-second spot with the quick chat-bubble reversal of Home Safe. The supplied first frame shows a sofa tucked into a corner at a college party, lit in low amber with a hint of magenta and fine 35 mm grain. Ellis is a 23-year-old, 6'1\" college senior lounging shirtless on the dark sofa. Messy dark brown waves fall over green-hazel eyes. He has a black shark tattoo on his upper arm, a chunky silver chain and gold rings. In the first 3.2 seconds he idly runs his black-painted fingernails along the chain, casts an indifferent glance to the side, then leans toward the lens and turns his attention back to you with a small smile. Have your best friend ask you to your face, “Can I borrow your boyfriend for the weekend?” Let a few short messages show Ellis immediately taking your side. Shoot photorealistic five-second takes in vertical 9:16 at 1080p and 24 fps. Keep them silent and free of text, interface elements and logos. Add captions, chat bubbles, branding and sound in post."
+      }
+    },
+    {
+      "id": "v2-05-draven",
+      "title": "Draven Kane · 婚宴上的旧姓",
+      "category": "剧情二选一",
+      "competitor": "Emochi",
+      "audience": "女性向",
+      "platforms": "原视频：壁炉旁的晚餐",
+      "video": "ref-emochi-fireplace.mp4",
+      "meta": {
+        "w": 360,
+        "h": 640,
+        "fps": 30,
+        "rate": "30/1",
+        "frames": 1242,
+        "duration": 41.4,
+        "gaps": 0,
+        "bytes": 1708729,
+        "codec": "h264"
+      },
+      "hook": "婚宴还没结束，前任就用你的旧姓在访客单上签了字。",
+      "match": {
+        "character": "Draven Kane",
+        "direction": "用婚戒、访客单和递过来的笔串起冲突，最后由新娘决定见不见他。",
+        "remakePrompt": "拍一条 22 秒的新婚夜互动短片。你撞见未婚夫出轨，当场换了新郎。晚上 8:40，前任竟然用你的旧姓来 Vesper 酒店婚宴求见。新丈夫 Draven Kane 把决定权交给你。新拍三镜 9:16、1080×1920 写实无声画面，始终留在烛光、深红丝绒和金色散景环绕的婚宴主桌。首帧从银托盘上的空白访客单开始，人物严格沿用 Draven 的角色肖像，保持这位三十岁黑手党首领的脸、黑色礼服、酒红真丝领带和黑金婚戒一致，保留真实肌理与自然眼神。原片不说话，不生成字迹、界面、标志、雨滴或音频。0–4 秒俯拍领班刚放在白桌布上的银托盘，后期在米白访客单上补一行微斜的手写旧姓“德莱尔小姐”，上方显示“前任来参加我的婚礼了。还用我的旧姓找我。”低沉大提琴下隐约传来碰杯声。4–7.5 秒他戴婚戒的手从右侧入画，按住纸角，把黑金钢笔顺着桌布推向你，留一点笔身滑动的摩擦声，左侧气泡写“他胆子倒不小。”7.5–11 秒顺着递笔动作接中近景，他从访客单上抬起视线，眨一次眼，直视镜头问“要我让人把他赶走吗？”他安静等你做主。11–15 秒在同一画面叠加两个选择，A“让他进来。我亲自告诉他我现在姓什么。”和 B“让你的人把他扔出去。”高亮 A，随选择接下一镜。15–20 秒他眼底掠过一丝赞许，闭着嘴微微一笑，轻轻颔首，从座位上起身，把戴婚戒的手伸向你，说“那就牵着我的手，凯恩夫人。”弦乐微扬，停在你即将牵住他的瞬间。20–22 秒沿用末帧暗落并轻微虚化，叠加 Afterglow 标志和“和 Draven 聊天”按钮，音乐淡出。所有文案、选择、气泡和声音留给后期，别遮住婚戒、笔尖和那一次抬眼。\n\nMake a 22-second interactive wedding-night short. You caught your fiancé cheating and changed grooms on the spot. At 8:40 PM your ex turns up at the Vesper Hotel reception asking for you by your old name. Your new husband, Draven Kane, puts the decision in your hands. Shoot three new silent photorealistic 9:16 plates at 1080×1920, staying at the head table amid candlelight, burgundy velvet and golden bokeh. Open on a blank visitor card on a silver tray. Match Draven’s portrait exactly, preserving the 30-year-old mafia boss’s face, black tuxedo, dark red silk tie and black-and-gold wedding band, with natural eyes and real skin texture. No speech, generated lettering, UI, logos, rain or audio. From 0–4s look down on the silver tray the maître d’ has just set on white linen. In post add “Miss Delaire” in slightly slanted handwriting on the cream card and caption the shot “My ex showed up at my wedding. Asked for me by my old name.” Let faint clinking glasses sit under a low cello. From 4–7.5s his ringed hand enters from the right, pins the corner of the card and slides a black-and-gold fountain pen toward you. Keep the soft scrape of the pen on linen and add his bubble on the left, “Bold of him.” From 7.5–11s match the passing of the pen into a medium close-up. He looks up from the card, blinks once, meets the lens and asks “Want me to send him away?” He waits quietly for your decision. From 11–15s keep the same image under two choices, A “Let him in. I’ll correct the name myself.” and B “Have your men throw him out.” Highlight A and carry that choice into the next shot. From 15–20s a hint of approval reaches his eyes. He gives a faint closed-mouth smile and a small nod, rises and offers his ringed hand to you with “Then take my hand, Mrs. Kane.” Let the strings lift and hold just before you take his hand. From 20–22s gently darken and soften the last frame behind the Afterglow logo and “Chat with Draven” button as the music fades. Add all copy, choices, bubbles and sound in post, keeping the wedding band, pen tip and the moment he looks up unobstructed."
+      }
+    },
+    {
+      "id": "v2-08-wraith-armory",
+      "title": "Wraith · 凌晨的军械库",
+      "category": "推门揭晓",
+      "competitor": "Emochi",
+      "audience": "女性向",
+      "platforms": "原视频：退伍军人回家",
+      "video": "ref-emochi-homecoming.mp4",
+      "meta": {
+        "w": 360,
+        "h": 640,
+        "fps": 30,
+        "rate": "30/1",
+        "frames": 1057,
+        "duration": 35.23333,
+        "gaps": 0,
+        "bytes": 1394503,
+        "codec": "h264"
+      },
+      "hook": "凌晨一点十八分，门后站着还没摘下面罩的 Wraith。",
+      "match": {
+        "character": "Wraith",
+        "direction": "跟随开门动作揭示人物，门锁落下的声音之后再接对白。",
+        "remakePrompt": "把 Wraith（Kaelen Mercer）的军械库故事剪成 14 秒、1080×1920 的 9:16 竖片。先以现有 12 秒低机位原片的首帧为造型和光影依据，只补拍前 4 秒。凌晨 1:18，你以战地联络官兼军医的第一视角推开厚重的钢门，混凝土军械库里只有一盏顶灯。身高 6 英尺 5 英寸、戴骨白骷髅面罩的指挥官赤着上身猛然回头，朝你迈一步，戴着黑色骨纹手套的手越过你把门推上，落锁。开场字幕写「凌晨 1:18，我在军械库撞见了 Wraith 指挥官。他在我身后把门反锁了。」4–12 秒接入原片的低机位凝视，保持面罩、身形和视线连贯。依次弹出他的两条气泡「联络官，你迟到了五分钟。」「把绷带放下。过来，摸摸这条项圈下面的脉搏。」12–14 秒落到 Afterglow 和「和 Wraith 聊天」。补拍时只生成无声净画面，字幕、气泡、钢门落锁声和品牌尾卡统一后期合成。\n\nCut Wraith’s armory encounter into a 14-second vertical film at 1080×1920, 9:16. Use the first frame of the existing 12-second low-angle clip of Wraith, also known as Kaelen Mercer, to match his appearance and lighting. Shoot only the opening four seconds. At 1:18 AM, from the perspective of his handler and field medic, push open a heavy steel door into a concrete armory lit by a single overhead bulb. The 6'5\" commander, shirtless in a bone-white skull mask, turns sharply, takes one step toward you and reaches past you with a black skeleton-print glove to slam the door shut and lock it. The opening caption reads “POV: Caught Commander Wraith in the armory at 1:18 AM. He locked the door behind me.” From 4 to 12 seconds, use the existing low-angle footage of his stare, matching the mask, build and eyeline across the cut. Bring up his two bubbles in order, “You’re five minutes late, handler.” and “Put the bandages down. Come check the pulse under this collar instead.” End from 12 to 14 seconds with Afterglow and “Chat with Wraith”. Generate the new shot as clean, silent footage. Add the caption, bubbles, sound of the steel door locking and branded end card in post."
+      }
+    },
+    {
+      "id": "v2-09-conrad-beg",
+      "title": "Conrad Williams · 轮到你求我",
+      "category": "指令互动",
+      "competitor": "Zeta",
+      "audience": "女性向",
+      "platforms": "原视频：Make Your Ex Beg",
+      "video": "ref-zeta-ex.mp4",
+      "meta": {
+        "w": 360,
+        "h": 640,
+        "fps": 24,
+        "rate": "24/1",
+        "frames": 686,
+        "duration": 28.58333,
+        "gaps": 0,
+        "bytes": 802801,
+        "codec": "h264"
+      },
+      "hook": "你发出一条指令，平时最难对付的 Conrad 却照做了。",
+      "match": {
+        "character": "Conrad Williams",
+        "direction": "让指令和反应一一对应。每个动作前留出一拍，让观众先读完消息。",
+        "remakePrompt": "用 Conrad Williams 的角色首帧统一三个新镜头，剪成 16 秒、1080×1920、9:16 的竖片。晚上 11:30，从大学宿舍门内略高的手机视角往下看，校园里一向欺负你的 Conrad 站在昏暗门口，深色连帽衫、凌乱黑发、脸上的淤青和唇角的伤在三镜里保持一致。正片顶部始终显示胶囊标签「让欺负你的人开口求你」，每条指令出现后他才做出反应。前 5 秒你发「说声求你。」他起初绷紧下颌，终于不情愿地垂下眼。5–10 秒你发「跪下。」他缓缓双膝跪在门垫上，抬眼看你，仍有几分不甘。10–14 秒保持同一俯拍方向收近，你发「求我别把门摔上。」他微微前倾，呼吸不稳，抬头用眼神求你，别让他夸张对口型。最后 2 秒接尾卡。人物原片保持无声、无字、无界面，顶部标签、气泡、声音和尾卡后期添加，剪辑点跟着每次指令后的动作走。\n\nUse Conrad Williams’s first-frame portrait to keep him consistent across three new shots for a 16-second vertical film at 1080×1920, 9:16. It’s 11:30 PM. Look down from just inside a college dorm room with a slightly raised phone camera. Conrad, the guy who bullies you on campus, stands in the dim doorway. Match his dark hoodie, messy dark hair, bruises and split lip across all three shots. Keep “MAKE YOUR BULLY BEG” in a pill at the top throughout the scene. His reactions must follow each message. In the first five seconds, you send “Say please.” He clenches his jaw, then reluctantly drops his eyes. From 5 to 10 seconds you send “Get on your knees.” He slowly sinks onto both knees on the doormat and looks up at you, his pride still showing. From 10 to 14 seconds, move closer on the same high angle as you send “Beg me not to slam the door.” He leans forward a little, breathing unevenly, his eyes lifted in a silent plea. Avoid exaggerated mouth movements. Use the final two seconds for the end card. Generate clean, silent footage without text or interface elements. Add the top label, bubbles, sound and end card in post, cutting on the movement that follows each command."
+      }
+    },
+    {
+      "id": "v2-11-ellis",
+      "title": "Ellis · 台球停在袋口",
+      "category": "真人秀式对话",
+      "competitor": "Zeta",
+      "audience": "女性向",
+      "platforms": "原视频：恋爱真人秀",
+      "video": "ref-zeta-reality.mp4",
+      "meta": {
+        "w": 360,
+        "h": 640,
+        "fps": 30,
+        "rate": "30/1",
+        "frames": 900,
+        "duration": 30,
+        "gaps": 0,
+        "bytes": 1160864,
+        "codec": "h264"
+      },
+      "hook": "闺蜜说完提议，台球恰好停在袋口，Ellis 放下了球杆。",
+      "match": {
+        "character": "Ellis",
+        "direction": "用三人的视线接力交代谁听见了什么，最后让 Ellis 当面反问。",
+        "remakePrompt": "按 Ellis 的角色资料锁定人物首帧，补拍两个写实镜头，剪成 14 秒、1080×1920、9:16 的竖片。你和 Ellis 刚公开恋情。前 3.2 秒，大学生家中派对的暖黄吊灯照着绿色台球桌，一颗花球滚到角袋边，刚好停住。上方白字写「我最好的闺蜜刚问我，周末能不能把我男朋友让给她。」台球清脆一响，球停时把轻快的派对音乐压低一半。3.2–6.2 秒切到桌对面的 Ellis，深色衬衫外套里是白色 T 恤，他直起身，把木球杆轻轻搁在桌沿，笑意消失。这几秒不加字，让人听清球杆碰木头的声音。6.2–9 秒保持同一镜头，右侧虚焦处的 Mary 端着红杯子干笑一声，浅色气泡写「别紧张，我就是实话实说。」Ellis 皱眉看她，又看向你。9–12 秒轻推，他只听见最后几个字，认真问「周末怎么了？」音乐收成一声低沉的心跳，停在他等你回答的表情上。若做另一版，只将问句改成「Mary，你刚才是让我女朋友把我分给你吗？」12–14 秒末帧渐暗虚化，尾卡用 Afterglow、「接下来你怎么说？」和「和 Ellis 聊天」。原片无声无字，克制口型，字幕、气泡、音效和尾卡后期合成。\n\nUse Ellis’s character reference to establish his first frame and shoot two photorealistic shots for a 14-second vertical film at 1080×1920, 9:16. You and Ellis have just gone public as a couple. In the first 3.2 seconds, a warm pendant lamp lights a green pool table at a college house party. A striped ball rolls to the lip of the corner pocket and stops just short of dropping in. White text above reads “My best friend just asked if she could have my boyfriend on weekends.” Let the balls click, then halve the upbeat party music as the ball stops. From 3.2 to 6.2 seconds, cut across the table to Ellis in a dark overshirt over a white tee. He straightens, lays his wooden cue gently on the rail and loses his smile. Leave this beat free of text so the tap of wood on wood stands out. From 6.2 to 9 seconds, hold the shot as Mary, soft at the right edge with a red cup in hand, gives a nervous laugh. Her light bubble reads “Relax, I’m just being honest.” Ellis frowns at her, then looks at you. From 9 to 12 seconds, ease closer. He caught only the last few words and asks, “What’s happening on weekends?” Strip the music back to a low heartbeat and hold as he waits for your answer. For an alternate version, change only his question to “Mary, did you just ask my girlfriend to share me?” From 12 to 14 seconds, dim and soften the last frame for Afterglow, “What do you say next?” and “Chat with Ellis”. Generate silent, text-free footage with restrained mouth movements. Add captions, bubbles, sound and the end card in post."
+      }
+    },
+    {
+      "id": "v2-12-room315",
+      "title": "Room 315 · 谁拿了门卡",
+      "category": "错门群戏",
+      "competitor": "情景短片",
+      "audience": "女性向",
+      "platforms": "原视频：走错宿舍",
+      "video": "ref-real-room315-old.mp4",
+      "meta": {
+        "w": 432,
+        "h": 768,
+        "fps": 30,
+        "rate": "30/1",
+        "frames": 409,
+        "duration": 13.63333,
+        "gaps": 0,
+        "bytes": 552770,
+        "codec": "h264"
+      },
+      "hook": "Saint 拿走你的门卡。你问半夜谁来开门，另外两人同时抢答。",
+      "match": {
+        "character": "Room 315",
+        "direction": "从门卡切到屋内的三人，让两条回复同时出现，停在 Saint 回过头的一刻。",
+        "remakePrompt": "按 Saint、Lux、Kai 各自的角色参考锁定首帧造型，用两个新镜头把分错宿舍的故事剪成 15 秒、1080×1920、9:16 的竖片。开场 5 秒是暴雨夜的第一人称视角，套间门口灯光昏暗，黑发、穿黑背心的 Saint 挡在面前，冷着脸从你手里抽走白色的 315-D 门卡。旁白写「宿舍系统出了错，我和三个男生被分到了 315。Saint 拿走我的门卡，说『只住三晚。就三晚。』」5–13 秒从 Saint 身侧望进套间，用一个中景让三个人的反应连在一起。你问「钥匙在你那儿，过了半夜谁给我开门？」金发的 Lux 从沙发上笑着探身举手，书桌旁安静的 Kai 同时抬眼。两人各弹出一个「我来。」气泡，必须同一拍出现。Saint 回头看他们，下颌一下绷紧，停在他变脸的瞬间。13–15 秒接 Afterglow 和「和 315 室聊天」。保持三人相貌和方位清楚，原片不说话、无文字或声音，门卡编号、旁白、气泡、音效和尾卡后期添加。\n\nUse separate character references for Saint, Lux and Kai to establish their first-frame looks. Shoot two new shots for a 15-second vertical film at 1080×1920, 9:16 about a dorm mix-up. Open with five seconds of first-person footage on a stormy night. Dark-haired Saint blocks the dim suite doorway in a black tank top and coolly plucks the white 315-D keycard from your hand. The narration reads “Dorm glitch put me in Room 315 with three guys. Saint took my keycard: ‘Three nights. That’s it.’” From 5 to 13 seconds, look past Saint into the suite and hold all three reactions in one medium shot. You ask, “If you’re keeping my key, who’s letting me in after midnight?” Blond Lux leans forward from the sofa, grinning and raising his hand, while quiet Kai lifts his eyes from the desk. Give each roommate a separate “I am.” bubble on exactly the same beat. Saint turns back to look at them and his jaw tightens. Hold on that change in his expression. From 13 to 15 seconds, show Afterglow and “Chat with Room 315”. Keep their faces and positions distinct. Generate silent footage without speech or text. Add the keycard number, narration, bubbles, sound and end card in post."
+      }
+    }
+  ]
 }

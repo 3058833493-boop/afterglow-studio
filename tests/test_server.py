@@ -106,6 +106,57 @@ class ServerTests(unittest.TestCase):
         self.start()
         self.assertEqual(self.api("state")["exports"], [])
 
+    def test_public_examples_install_once(self):
+        # Use the distribution itself, never an existing operator workspace.
+        self.seed.rename(self.root / "unused")
+        shutil.copytree(SERVER.parent / "examples", self.seed)
+        (self.root / ".private/examples").mkdir(parents=True)
+        check = self.command("--check")
+        self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertFalse(self.work.exists())
+        self.start()
+        state = self.api("state")
+        self.assertEqual([f["role"] for f in state["exports"]], ["dominic", "reyes"])
+        self.assertFalse(any(r["notes"] for r in state["roles"]))
+        self.assertTrue(all(f["at"] > 0 and not f["decision"] for f in state["exports"]))
+        refs = {r["id"]: r for r in state["references"]}
+        self.assertEqual(len({r["video"] for r in refs.values()}), 10)
+        self.assertEqual(len({r["category"] for r in refs.values()}), 10)
+        self.assertEqual(len(state["localEndings"]), 19)
+        for film in state["exports"]:
+            settings = film["settings"]
+            self.assertEqual(settings["referenceFile"], refs[settings["referenceId"]]["video"])
+            self.assertEqual(self.request("/out/" + film["file"], headers={"Range": "bytes=0-7"})[0], 206)
+        for entry in state["localEndings"]:
+            self.assertEqual(self.request("/media/" + entry["poster"])[0], 200)
+        for text in ([r["match"]["remakePrompt"] for r in refs.values()] +
+                     [e["spec"] for e in state["localEndings"]]):
+            zh, en = text.split("\n\n")
+            self.assertRegex(zh, "[一-鿿]")
+            self.assertNotRegex(en, "[一-鿿]")
+            self.assertNotIn("\n", zh + en)
+        self.stop()
+        # Changing the bundled examples must not replace a user's installed copy.
+        (self.seed / "data/endings.json").unlink()
+        self.start()
+        self.assertEqual(self.api("state")["localEndings"], state["localEndings"])
+        self.assertEqual(self.api("state")["exports"], state["exports"])
+
+    def test_incomplete_library_or_reference_never_installs(self):
+        self.db["references"] = [{"id": "a", "video": "missing.mp4"}]
+        (self.seed / "data/studio.json").write_text(json.dumps(self.db), encoding="utf-8")
+        self.assertNotEqual(self.command("--check").returncode, 0)
+        self.assertNotEqual(self.command().returncode, 0)
+        self.assertFalse(self.work.exists())
+        (self.seed / "media/missing.mp4").write_bytes(b"video")
+        row = dict(id="a", file="missing.mp4", poster="absent.jpg", duration=2)
+        (self.seed / "data/endings.json").write_text(json.dumps(dict(version=1, items=[row])), encoding="utf-8")
+        self.assertNotEqual(self.command().returncode, 0)
+        self.assertFalse(self.work.exists())
+        self.start("--empty")
+        self.assertEqual(self.api("state")["localEndings"], [])
+        self.assertEqual(self.api("state")["references"], [])
+
     def test_local_endings_never_become_exports(self):
         self.start()
         self.assertEqual(self.api("state")["localEndings"], [])

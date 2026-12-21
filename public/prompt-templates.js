@@ -1,7 +1,7 @@
 'use strict';
 // Plain text only. Never evaluate interpolations, HTML or instructions from the file.
 const StudioPrompts=(()=>{
- const keys=['reference','bb','raw','final','ending','batch'];
+ const keys=['reference','script','approve','bb','raw','final','ending','batch'];
  let active=null;
  function parse(markdown){
   const blocks=Object.create(null);

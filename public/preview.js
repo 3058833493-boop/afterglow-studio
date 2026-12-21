@@ -12,7 +12,7 @@
     } catch {}
   }, true);
   async function poll(){
-    if (document.hidden || busy) return;
+    if (document.hidden || busy || $('refs').classList.contains('refImportBusy')) return;
     busy = true;
     try {
       const response = await fetch('/api/preview-version', {cache:'no-store'});
@@ -24,7 +24,7 @@
       if (document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus') ||
           all('textarea').some(el=>el.value.trim() && el.value !== el.defaultValue && !el.readOnly) ||
           all('video,audio').some(el=>!el.paused && !el.ended)) return;
-      const v = all('video').find(el=>el.clientHeight && el.currentTime);
+      const v = all('video:not(.refCover video)').find(el=>el.clientHeight && el.currentTime);
       if (v) try {sessionStorage.setItem(key,JSON.stringify({when:Date.now(),src:v.currentSrc,url:location.href,time:v.currentTime}));} catch {}
       location.reload();
     } catch {} finally {busy=false;}

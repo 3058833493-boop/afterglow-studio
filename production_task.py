@@ -1,6 +1,6 @@
 """Production handoff. list, show, brief and export never modify Studio.
 
-start, apply and link save one task through the running local Studio. No command
+start, apply and link save one task. prompt updates one bilingual reference. No command
 starts a generation, changes a review decision or acknowledges review notes.
 """
 import argparse
@@ -261,7 +261,26 @@ def link_changes(db, pairs, task, fid):
     return {} if fid in ids else {"filmIds": ids + [fid]}
 
 
-def save(url, db, task, changes, *, create_in=None):
+def publish_prompt(url, db, ref_id, file):
+    refs = [item for item in db.get("references", []) if item["id"] == ref_id]
+    if len(refs) != 1:
+        raise ValueError("参考 ID 不存在或不唯一")
+    if file.is_symlink() or not file.is_file() or file.stat().st_size > 160000:
+        raise ValueError("请选择常规的双语纯文本文件")
+    value = clean(file.read_text(encoding="utf-8-sig").strip())
+    parts = re.split(r"\n[ \t]*\n+", value)
+    if (len(parts) != 2 or not re.search(r"[一-鿿]", parts[0])
+            or not re.search(r"[a-zA-Z]", parts[1]) or re.search(r"[一-鿿]", parts[1])
+            or any("\n" in p or len(p) > 20000 for p in parts)):
+        raise ValueError("请写中文一整段，空一行，再写英文一整段")
+    prompt = "\n\n".join(part.strip() for part in parts)
+    ref = refs[0]
+    current = ref.get("match") or {}
+    changes = {} if current.get("remakePrompt") == prompt else {"match": dict(current, remakePrompt=prompt)}
+    return save(url, db, ref, changes, reference=True)
+
+
+def save(url, db, task, changes, *, create_in=None, reference=False):
     port = int(os.environ.get("STUDIO_PORT", "18474"))
     address = f"http://127.0.0.1:{port}"
     if not 1 <= port <= 65535 or url not in (None, address, address + "/"):
@@ -307,7 +326,10 @@ def save(url, db, task, changes, *, create_in=None):
         create_in.setdefault("productionTasks", []).append(task)
     changed = bool(changes) or create_in is not None
     if changed:
-        task.update(changes, updatedAt=max(int(time.time() * 1000), task.get("updatedAt", 0) + 1))
+        if reference:
+            task.update(changes)
+        else:
+            task.update(changes, updatedAt=max(int(time.time() * 1000), task.get("updatedAt", 0) + 1))
         payload = dict(rev=rev, references=db["references"], roles=db["roles"])
         result = api("/api/store", json.dumps(payload, ensure_ascii=False, allow_nan=False).encode(),
                      {"X-Studio": token, "Content-Type": "application/json"})
@@ -315,6 +337,8 @@ def save(url, db, task, changes, *, create_in=None):
         saved = json.loads(checked(STORE).read_text(encoding="utf-8"))
         if result.get("rev") != rev or saved.get("rev") != rev or saved.get("references") != db["references"]:
             raise ValueError("无法确认写入结果，先重新读取 brief 核实，不要重复提交")
+    if reference:
+        return dict(refId=task["id"], rev=rev, changed=changed)
     return dict(taskId=task["id"], refId=task["refId"], updatedAt=task["updatedAt"],
                 filmIds=task.get("filmIds", []), rev=rev, changed=changed)
 
@@ -325,10 +349,12 @@ def main():
     sub.add_parser("list")
     sub.add_parser("show").add_argument("id")
     sub.add_parser("brief").add_argument("id")
-    for command in ("start", "apply", "link"):
+    for command in ("start", "apply", "link", "prompt"):
         write = sub.add_parser(command)
-        write.add_argument("id", metavar="refId" if command == "start" else "taskId")
-        if command == "apply":
+        write.add_argument("id", metavar="refId" if command in ("start", "prompt") else "taskId")
+        if command == "prompt":
+            write.add_argument("--file", type=Path, required=True, help="UTF-8 中文段落、空行、英文段落")
+        elif command == "apply":
             write.add_argument("plan", type=Path)
         elif command == "link":
             write.add_argument("export_id")
@@ -340,6 +366,8 @@ def main():
     if not checked(STORE).is_file():
         raise ValueError("工作区缺失或含链接，请先启动当前项目的工作台")
     db = json.loads(STORE.read_text(encoding="utf-8"))
+    if args.command == "prompt":
+        return publish_prompt(args.url, db, args.id, args.file)
     if args.command == "start":
         return start(args.url, db, args.id)
     pairs = [(ref, task) for ref in db.get("references", [])

@@ -1,12 +1,12 @@
 # 执行 Agent 指南
 
-用户只需审片、给建议。你负责选题、脚本、分镜、生成、剪辑、质检、入库和改稿。只看示例或修网页时不要发起生成。通用示例里的姓名、台词、参数和审核意见只用于体验，不代表本批任务。
+用户审核脚本、审片并给建议。你负责选题、脚本、分镜、生成、剪辑、质检、入库和改稿。收到写脚本指令时，先写回草稿并送审，确认前不要打开 BB 或生成。只看示例或修网页时不要发起生成。通用示例里的姓名、台词、参数和审核意见只用于体验，不代表本批任务。
 
 ## 1　先确认当前实例
 
 根目录以本文件和同级 `studio.py` 为准。以下命令都从这里执行，Windows 可以使用 `py -3`。仅处理本次指令指定的工作区。
 
-1. 执行 `python3 -B studio.py --check`。没有工作区时按用户的演示或正式用途选普通启动或首次 `--empty`。运行 `python3 -B studio.py --open` 后保留服务。若已经运行，复用它。
+1. 执行 `python3 -B studio.py --check`。已有服务时优先复用。普通启动用 `python3 -B studio.py --open`。首次启动会把 `examples/` 中的 2 条成片、2 条底片、10 条不同类型的模仿参考和 19 款片尾复制到 `workspace/`。仅在首次明确要空库时使用 `--empty --open`。更新程序不会覆盖或自动补充已有工作区。
 2. 默认只访问本机 `127.0.0.1` 的 18474 端口。设置过 `STUDIO_PORT` 时，所有命令沿用同一环境。`/api/alive` 的实例标记应与 `workspace/data/instance-id` 一致。遇到端口冲突或实例不匹配时停止写入并重新定位，避免误投。
 3. 执行 `python3 -B check_project.py` 和 `python3 -B production_task.py list`。按本次 ID 核对参考、任务、原片、成片和意见。先查有无同一任务的在制版本，防止重复生成、重复扣费和抢写。
 4. `workspace/data/studio.json` 是当前索引。运行中通过随附命令更新，避免手改索引。写入提示版本变化时重新读最新记录并合并。不要把访问令牌、设备路径或私人链接放进提示词、任务、截图及版本库。
@@ -15,7 +15,7 @@
 
 | 阶段 | 工作台位置 | 文件及关联依据 |
 | --- | --- | --- |
-| 参考拆解 | 模仿参考 | 参考视频保存到 `workspace/media/`，索引由 `references[].id` 和 `video` 绑定 |
+| 参考拆解 | 模仿参考 | 参考视频保存到 `workspace/media/`，按 `references[].id` 和 `video` 绑定。右侧审核正文取同条 `match.remakePrompt` |
 | 选角、改编、分镜 | Agent 本地任务 | `references[].productionTasks[]` 记录每条任务的脚本、镜号和后期计划 |
 | 首帧、纯画面、分轨 | 人物原片、Agent 本地任务 | 原片归属 `roles[].clips[]`。任务的 `slots` 使用 `workspace/media/` 内的单个文件名。首帧和声音分轨单独保存 |
 | 剪辑和声音工程 | 本机私有工程 | 每版新建 `workspace/projects/<任务或项目ID>/<版本>/`，保存脚本、原始音轨、图层、渲染记录及父版 ID |
@@ -36,11 +36,13 @@
 
 ### 一键复制与 BB 提示词
 
-先读 [public/PROMPTS.md](public/PROMPTS.md)。这里维护六个可读、可改的业务模板。页面刷新时由 `public/prompt-templates.js` 读取。工作台只拼接文字和本地资产信息。复制不提交 BB，不改成片，不签收意见。
+先读 [public/PROMPTS.md](public/PROMPTS.md)。这里维护八个可读、可改的业务模板。页面刷新时由 `public/prompt-templates.js` 读取。工作台只拼接文字和本地资产信息。复制不提交 BB，不改成片，不签收意见。
 
 | 入口 | 模板 | 本机动态内容和组装位置 |
 | --- | --- | --- |
-| 模仿参考 → 复制提示词 | `reference` | `public/refs.js` 的 `refPromptFor` 优先取 `references[].match.remakePrompt`，否则按字段生成，最后附上该条 `notes`。先确认参考 ID 和实际文件 |
+| 模仿参考 → 复制写脚本提示词 | `script` | 空白稿的主按钮。已有稿时从复制按钮右侧下拉菜单选择。结合原片、选角依据、已有稿和建议编剧，写回后送审 |
+| 模仿参考 → 复制提示词 | `reference` | 有稿时沿用当前翻拍方向。`public/refs.js` 的 `refPromptFor` 拼接中英正文、参考 ID、片源和本条 `notes`。与 `script` 一样，只进入脚本阶段 |
+| 模仿参考 → 定稿后 · 复制 BB 提交指令 | `approve` | 用户将指令发到定稿所在的同一对话后，按参考 ID 找回该版脚本。指令只标识参考，不能据此推断脚本内容、预算或模型。按第 4 节执行 |
 | Agent → BB 单镜头 | `bb` | 读第 4 节。仅把填写完成的纯画面英文段落交给 BB。最终镜头词写入 `productionTasks[].slots[].prompt`，入库对应 `roles[].clips[].prompt`，实际提交另存下方记录 |
 | 人物原片、成片 → 复制改稿 | `raw`、`final` | `public/review.js` 的 `buildFilmRevisionPrompt` 补齐阶段、文件、参数、判定、按时间排序的待发意见和旧版片尾要求 |
 | 片尾库 → 一键复制提示词 | `ending` | `public/endings.js` 的 `promptFor` 读取 `workspace/data/endings.json` 中的 `items[].spec`，按目标成片的真实区间、原片、文案和样片生成独立请求 |
@@ -54,33 +56,50 @@
 
 有指定数据源时，在用户授权的当前账户里查看。记录时间范围和指标口径。没有数据时，依据创意与素材匹配，明确说清数据缺口。项目没有默认业务后台。
 
-- 模仿模式先播放对应的实际参考，拆出首秒钩子、镜头动作、节奏、信息层、声音和片尾。按当前受众重写脚本。只使用本次有权使用的素材。不要凭文件名、相近人物或最近时间推断真实参考。
+- 模仿模式从左栏选定参考。新素材可用「＋ 导入参考视频」多选，或拖入「模仿参考」页。按 ID 核对已登记的本地视频，已有同源记录时沿用它。一个文件可能有多条创意，不能只凭文件名选稿。
+- 播完原片，拆解开场、动作、转场、节奏、声音和片尾。核实角色设定，检查现有人物原片和可复用镜头。只使用本次有权使用的素材。
 - 原创模式可直接建立私有工程，走原片与成片交付。没有指定参考时省略 `--ref` 和 `--task`，不虚构来源。
 - 下文大写参数替换为本次返回值，不要把示例任务当作真实任务更新。
 
+只在尚未入库且需要从命令行导入时执行 `python3 -B deliver.py ref reference.mp4 --title "参考标题"`。从页面导入的素材直接使用已有参考 ID。
+
 ```sh
-python3 -B deliver.py ref reference.mp4 --title "参考标题"
 python3 -B production_task.py start REF_ID
 python3 -B production_task.py brief TASK_ID
 ```
 
-`start` 会优先复用该参考尚未交付的任务。`brief` 中的候选只是线索，使用前要看片。以返回的 `task` 对象为底稿，在 `workspace/projects/` 下另存本次方案。原样保留 `id`、`refId`、`updatedAt`，填写 `role`、`casting`、`script`、`edit`、`slots`。保留未改动的镜号，提交完整镜头表。镜号唯一，视频为 `video`，音轨为 `audio`。至少有一条视频。`firstFrame` 可填实际首帧文件名，`file` 可由工具预分配。镜头示例仅展示单个数组元素。
+`start` 会优先复用该参考尚未交付的任务。核实是否属于本次制作，保留已交付和其他人的工作。读 `brief` 返回的 `reference.match.remakePrompt`、`reference.notes` 和 `task.suggestions`。`task.brief` 可能只含摘要。候选素材使用前要看片。
+
+### 写回审核稿和制作脚本
+
+每一版在 `workspace/projects/TASK_ID/VERSION/` 新建目录。将修改前的翻拍稿、任务和脚本另存快照。主页面和制作任务分别保存以下两份内容。
+
+- `remake.txt` 写给审核人看。UTF-8 纯文本，中文一整段、一个空行、英文一整段。两段的动作、时间、对白含义和后期安排一致。每段最多 20000 字符，英文段不混入汉字。不要拆成场景、人物或镜号小节，不附指令、路径或账户信息。
+- `plan.json` 用于实际执行。`script` 写完整带时间码分镜、动作及中英对白，`edit` 写转场、字幕、声音和片尾。每个缺镜另存中英对照的纯画面提示词供审核，`slots[].prompt` 只存该镜最终英文画面词。以返回的 `task` 对象为底稿。原样保留 `id`、`refId`、`updatedAt`，填写 `role`、`casting`、`script`、`edit`、`slots`。保留未改动的镜号，提交完整镜头表。镜号唯一，视频为 `video`，音轨为 `audio`。至少有一条视频。`firstFrame` 可填实际首帧文件名，`file` 可由工具预分配。镜头示例仅展示单个数组元素。
 
 ```json
-{"id":"S01","kind":"video","name":"夜间列车","seconds":9,"firstFrame":"","model":"","prompt":"An uninterrupted wide shot of a train passing under the moon. No titles, UI or sound."}
+{"id":"S01","kind":"video","name":"开场抬眼","seconds":5,"firstFrame":"","model":"","prompt":"Keep the approved portrait framing. He looks up slowly and holds eye contact. Locked camera, real-time motion. No text, UI, logos or audio."}
 ```
 
+执行前重读 `brief`，比对撰稿前的正文和任务版本，若有他人修改先合并。两条写入命令逐条检查结果，上一条失败时先处理冲突。
+
 ```sh
-python3 -B production_task.py apply TASK_ID workspace/projects/plan.json
+python3 -B production_task.py apply TASK_ID workspace/projects/TASK_ID/VERSION/plan.json
+python3 -B production_task.py prompt REF_ID --file workspace/projects/TASK_ID/VERSION/remake.txt
+python3 -B production_task.py brief TASK_ID
 python3 -B production_task.py show TASK_ID
 ```
 
+`apply` 更新制作任务，`prompt` 只写回原参考的 `references[].match.remakePrompt`。两者按 `task.refId = REF_ID` 对齐。对照读回的双语正文和任务脚本，检查 `/?ref=REF_ID` 两段排版和复制结果。遇到冲突、部分写入或他人修改，先读回最新内容，合并仍适用的改动。保留旧版本、用户笔记和原片。
+
+把参考链接、选角理由、带时间码脚本、双语镜头词、复用与缺镜清单发回当前对话，请用户审稿。用户修改后更新同条参考和本次任务，另存新版本。未经定稿不调用生成工具。不要把已有示例稿或复制按钮的点击当成确认。
+
 ## 4　补齐原片与声音
 
-1. 先在当前库查看能复用的画面和分轨。核对角色、姿态、首帧、构图、清晰度、帧率和时长。只对缺少的部分调用用户指定的工具。
-2. BB 指 Bramble。先找当前桌面里同名应用及已打开窗口，核对项目名、模型、账户与生成记录。若用户配置了官方可用的命令行或连接器，可按其授权使用。否则在具备桌面操作能力时通过界面操作。工作台无法主动访问 BB 或确认外部进度。
+1. 核实用户在同一对话发来的定稿确认。对照参考 ID、任务 ID、最后确认的脚本版本和首帧。若定稿后脚本又变更，先核实变更范围。先在当前库查看能复用的画面和分轨。核对角色、姿态、首帧、构图、清晰度、帧率和时长。只对缺少的部分调用用户指定的工具。
+2. 缺镜时，由 Agent 在当前桌面直接打开 Bramble（BB）或切回它的窗口，按项目、首帧、镜号和历史任务号查重。正在生成的镜头先查进度，合格结果直接下载。原片齐全时直接进入剪辑。工作台无法主动访问 BB 或确认外部进度。
 3. 按本次任务的权限核对上传内容、模型参数、费用和数量。登录或必要授权缺失时及时说明，继续可独立完成的工作。没有授权就不扣费、充值或对外发布。提交后记录任务编号，超时先查状态。
-4. 视频模型只生成画面。提示词说明主体一致性、环境、逐段动作、镜头、速度、首帧与禁止项。字幕、界面、Logo、片尾和配乐在后期制作。下载原始媒体，避免录屏或预览转码。将角色图及音轨按镜头表存到 `workspace/media/`，同名文件先核验，不能静默覆盖。
+4. 只向 BB 提交已授权缺镜的对应首帧和最终英文纯画面提示词。不要发送中英整稿、对白、剪辑计划或审核记录。提示词说明主体一致性、环境、逐段动作、镜头、速度、首帧与禁止项。字幕、界面、Logo、片尾和配乐在后期制作。下载原始媒体，避免录屏或预览转码。将角色图及音轨按镜头表存到 `workspace/media/`，同名文件先核验，不能静默覆盖。
 
 ```sh
 python3 -B deliver.py raw take.mp4 --title "镜头名称" --task TASK_ID --slot S01
@@ -116,6 +135,6 @@ python3 -B production_task.py export TASK_ID NEW_HANDOFF_NAME
 
 ## 7　维护软件
 
-可选本地库用 JSON 对象保存，顶层 `version` 为 1，`items` 为样片数组。每条用唯一的 `id`，填写 `name`、`label`、`category`、`spec`、秒数 `duration`、视频文件名 `file`、封面文件名 `poster`。仅填文件名，先验证文件再更新索引。按布局、动作和交互合并同款，每种形式保留一条代表。只更换角色、台词、字体或按钮颜色时沿用同一款名 `name`，不重复入库。先核对旧意见引用并留好可恢复的备份，再移出重复样片，保留完整成片。右栏按索引顺序平铺全部原生片尾，忽略分组字段。缩略图、悬停和放大预览都使用同一条片尾的媒体，不加入示例成片或合成模板。迁移时只截取片尾，保留每个来源的对应关系。不要将该索引、媒体或接口临时字段写入示例或任务数据。
+本机片尾库用 JSON 对象保存，顶层 `version` 为 1，`items` 为样片数组。每条用唯一的 `id`，填写 `name`、`label`、`category`、`spec`、秒数 `duration`、视频文件名 `file`、封面文件名 `poster`。仅填文件名，先验证文件再更新索引。按布局、动作和交互合并同款，每种形式保留一条代表。只更换角色、台词、字体或按钮颜色时沿用同一款名 `name`，不重复入库。先核对旧意见引用并留好可恢复的备份，再移出重复样片，保留完整成片。右栏按索引顺序平铺全部原生片尾，忽略分组字段。缩略图、悬停和放大预览都使用同一条片尾的媒体，不加入示例成片或合成模板。迁移时只截取片尾，保留每个来源的对应关系。维护本机片尾库时仅修改当前工作区。不要把工作区索引或临时接口字段复制到发行示例中。
 
-更改后运行 `python3 -B -m unittest discover -s tests`，确认没有跳过需要的测试。测试只用临时目录。分发前检查跟踪文件与样例来源，排除 `workspace/`、`.private/`、本机工具、账号、内部 URL、真实任务及历史数据。禁止把工作区的成片打包当作软件发行包。
+更改后运行 `python3 -B -m unittest discover -s tests`，确认没有跳过需要的测试。测试只用临时目录。分发前检查跟踪文件与样例来源，只分发已核对的程序和 `examples/` 内的指定样片。排除本机工作区、账号、内部链接、真实任务及审阅历史。禁止把工作区的成片打包当作软件发行包。

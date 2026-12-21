@@ -27,8 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / 'public'
-LOCAL_SEED = ROOT / '.private' / 'examples'
-SEED = LOCAL_SEED if LOCAL_SEED.is_dir() else ROOT / 'examples'
+SEED = ROOT / 'examples'
 WORK = ROOT / 'workspace'
 STORE = WORK / 'data' / 'studio.json'
 MEDIA, OUT, THUMBS = WORK / 'media', WORK / 'out', WORK / 'public'
@@ -104,9 +103,9 @@ def write(state):
     atomic_write(STORE, json.dumps(state, ensure_ascii=False, indent=1, allow_nan=False) + '\n')
 
 
-def local_endings():
+def local_endings(root=WORK):
     """Optional, read-only samples. Kept outside the review database and all bundles."""
-    path = safe(WORK / 'data', 'endings.json')
+    path = safe(root / 'data', 'endings.json')
     if not path.exists():
         return []
     manifest = json.loads(path.read_text(encoding='utf-8'))
@@ -122,7 +121,7 @@ def local_endings():
         if not 0 < length <= 600:
             raise ValueError('片尾时长无效')
         for field, extensions in [('file', VIDEO_TYPES), ('poster', IMAGE_TYPES)]:
-            asset = safe(MEDIA, entry[field])
+            asset = safe(root / 'media', entry[field])
             if asset.suffix.lower() not in extensions or not asset.is_file():
                 raise ValueError('片尾媒体缺失或格式不匹配 · ' + key)
         row = {f: str(entry.get(f, '')) for f in ('name','file','poster','category','label','spec')}
@@ -154,7 +153,7 @@ def seed_files():
             if item.name.startswith('.'):
                 continue
             if folder == 'data':
-                if item.name != 'studio.json':
+                if item.name not in {'studio.json', 'endings.json'}:
                     continue
             elif folder == 'public':
                 if not preview_asset(item.name):
@@ -178,7 +177,10 @@ def check_tree(root):
     for film in state['exports']:
         if not safe(root / 'out', film['file']).is_file():
             raise ValueError(f"缺少成片 {film['file']}")
-    return state
+    for ref in state.get('references', []):
+        if ref.get('video') and not safe(root / 'media', ref['video']).is_file():
+            raise ValueError(f"缺少参考视频 {ref['video']}")
+    return state, local_endings(root)
 
 
 def prepare(empty=False):
@@ -196,7 +198,16 @@ def prepare(empty=False):
             else:
                 for folder, src in seed_files():
                     shutil.copyfile(src, target / folder / src.name)
-            check_tree(target)
+            state, _ = check_tree(target)
+            # A null timestamp marks a demo to date on import, never on restart.
+            imported = int(time.time() * 1000)
+            clips = [clip for role in state['roles'] for clip in role.get('clips', [])]
+            undated = [obj for obj in state['exports'] + clips if 'at' in obj and obj['at'] is None]
+            if undated:
+                for obj in undated:
+                    obj['at'] = imported
+                atomic_write(target / 'data' / 'studio.json',
+                             json.dumps(state, ensure_ascii=False, indent=1, allow_nan=False) + '\n')
             if confined(WORK).exists():
                 raise ValueError('发现另一个正在初始化的工作区。')
             target.rename(WORK)
@@ -739,10 +750,11 @@ def self_check():
     if not safe(STATIC, 'index.html').is_file():
         raise ValueError('缺少网页入口 public/index.html')
     list(seed_files())
-    demo = check_tree(SEED)
-    print(f"示例项目检查通过，含 {len(demo['exports'])} 条成片。")
+    demo, endings = check_tree(SEED)
+    print(f"示例项目检查通过，含 {len(demo['exports'])} 条成片、"
+          f"{len(demo.get('references', []))} 条模仿参考、{len(endings)} 款片尾。")
     if confined(WORK).exists():
-        state = check_tree(WORK)
+        state, _ = check_tree(WORK)
         print(f"当前工作区含 {len(state['exports'])} 条成片。")
     print('FFmpeg 已找到。' if FF else '尚未找到 FFmpeg。审片与批注可用，导入和合成需要 FFmpeg。')
 

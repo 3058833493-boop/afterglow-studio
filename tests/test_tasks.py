@@ -99,6 +99,23 @@ class CLITests(unittest.TestCase):
             return json.loads(result.stdout)
         return result.stdout
 
+    def test_bilingual_review(self):
+        source = self.app / "brief.txt"
+        args = ("prompt", "ref", "--file", "brief.txt")
+        original = self.read()
+        for invalid in ["中文", "中文\n\n中文", "第一段\n第二段\n\nLook up.", "抬眼\n\nLook up.\n\nMore"]:
+            source.write_text(invalid, encoding="utf-8")
+            self.execute(*args, fails=True)
+        text = "抬眼，镜头不动。\n\nLook up. Keep the camera still."
+        source.write_text(text, encoding="utf-8")
+        self.assertTrue(self.execute(*args)["changed"])
+        self.assertFalse(self.execute(*args)["changed"])
+        original["references"][0]["match"]["remakePrompt"] = text
+        original["rev"] += 1
+        self.assertEqual(original, self.read())
+        tid = self.execute("start", "ref")["taskId"]
+        self.assertEqual(self.execute("brief", tid)["reference"]["match"]["remakePrompt"], text)
+
     def test_task_lifecycle(self):
         first = self.execute("start", "ref")
         tid = first["taskId"]
