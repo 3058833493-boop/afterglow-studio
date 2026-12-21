@@ -4,10 +4,10 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(__dirname,'..'),read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const templates=read('public/PROMPTS.md');
 const scope=vm.createContext({
- db:JSON.parse(read('examples/data/studio.json')), esc:String,icons:{},icon:k=>k,assert,URL,
+ db:JSON.parse(read('examples/data/studio.json')), esc:String,icons:{},labels:{},icon:k=>k,assert,URL,fmt:String,ReviewHandoff:{pending:(_,n)=>!n.sent},
  location:{origin:'http://127.0.0.1:18474'},fetch:async()=>({ok:true,text:async()=>templates})
 });
-const scripts=['prompt-templates','ref-match','ref-images','production-model','ref-example','ref-bb','refs'];
+const scripts=['prompt-templates','ref-match','ref-images','production-model','ref-example','ref-bb','refs','review'];
 for(const name of scripts){
  const file='public/'+name+'.js';
  assert(read('public/index.html').includes('src="/'+file+'"'),file);
@@ -50,6 +50,15 @@ async function verify(){
  take.needsEnglish=false;
  const text=RefBB.production(sample).text;
  assert(text.includes(take.en)&&!text.includes(m.shots[1].en));
+ const actor={name:'Ellis',clips:[{id:'other'},{id:'this',file:'take.mp4'}]};
+ const copyTake=(notes,draft)=>buildFilmRevisionPrompt(actor,null,notes,true,actor.clips[1],draft);
+ assert.equal(copyTake([{time:0,text:'sent',sent:true}]),'');
+ const unsaved={value:'keep timing',dataset:{lockedTime:'1.5'}};
+ const pending=[{time:3,text:'new note'},{time:0,text:'old note',sent:true}];
+ const revision=copyTake(pending,unsaved);
+ assert(revision.includes('Ellis')&&revision.includes('V2')&&revision.includes('workspace/media/take.mp4'));
+ assert(revision.includes('1.5　keep timing')&&revision.indexOf('keep timing')<revision.indexOf('new note'));
+ assert(!revision.includes('old note')&&revision.includes('等我确认')&&pending.length===2);
  for(const k of ['produce','approve','batch','raw','final']){
   assert(StudioPrompts.get(k).includes('首帧和尾帧'));
  }

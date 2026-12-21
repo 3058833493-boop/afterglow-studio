@@ -1,6 +1,6 @@
 # Afterglow Studio 一键复制模板
 
-版本 1.5 · 正式版 · 2026-12-21
+版本 1.6 · 正式版 · 2026-12-21
 
 这些是工作台发给 Agent 的制作要求和给 BB 的镜头写作骨架。这里不保存账户凭据、私人素材、模型内部指令或历史剪贴板。翻拍稿和本机镜头修改保存在 `workspace/data/studio.json`。片尾说明在 `workspace/data/endings.json`。使用 `python3 -B tools/archive_prompts.py` 可在本机保存可回查的副本。
 
@@ -58,7 +58,7 @@ Open Bramble (BB) for the listed raw takes only. Generate the frame pairs for my
 
 ## frameReview · 每次新拍、补拍和重跑
 
-作为交接要求附加到制作与改稿指令。请勿把这段直接粘给视频模型。
+完整规则附加到整片制作、原片制作、成片改稿和批量交接。单镜改稿只带 raw 小节的简短提醒。请勿把这段直接粘给视频模型。
 
 ```text
 需要生成多条视频或多个独立镜头时，先列出分工，问作者「单窗口依次做，还是分窗口并行？」同时给出每个窗口可独立复制的完整提示词，写清片名、版本、镜号、人物、场景、首尾动作、规格、依赖和独立输出位置。等答复后再分窗。同一镜头只分配一次，相接镜头先锁定共享帧。
@@ -89,10 +89,12 @@ Move continuously from [approved first frame] to [approved last frame] and keep 
 
 ## raw · 人物原片 → 复制改稿
 
-```text
-只核对本镜的表演、人物一致性、镜头运动与光影。先看能否复用现有素材，确需重生时按意见改写中英对照的纯画面提示词。交付干净原片，字幕、气泡、Logo、配乐与片尾留给后期。
+只带当前原片的角色、版本、文件、待发意见和输入框中的草稿，按时间排序。单镜复制不签收，批量交接用「意见汇总」。上方「复制原词」只取镜头提示词正文。
 
-Review only performance, character continuity, camera movement and lighting in this shot. Reuse available footage where possible. If regeneration is necessary, revise the visual-only prompt in Chinese and English. Deliver clean footage and leave captions, bubbles, logos, music and the ending for post.
+```text
+只改以上内容，保留原版。每次重拍先给我看本轮首帧和尾帧，等我确认后再生成视频。
+
+Keep the original and change only what I listed. For every retake, show both new stills and wait for my approval before generating video.
 ```
 
 ## final · 成片审阅 → 复制改稿

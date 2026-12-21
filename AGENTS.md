@@ -49,7 +49,9 @@
 | 多窗口提示词 | `parallel` | 等用户选定并行后，每个窗口只执行本窗片号、版本和镜号。由主窗口统一回填 |
 | 自动附带的审帧规则 | `frameReview` | 整片、原片及涉及重生的改稿都遵守第 4 节，不能直接把规则文本贴给视频模型 |
 | Agent 写 BB 镜头词 | `bb` | 每镜中英各一段。BB 只收最终英文纯画面词和本轮已确认的首尾帧 |
-| 人物原片、成片 → 复制改稿 | `raw`、`final` | `public/review.js` 补齐阶段、文件、参数、判定、带时间的意见与旧版片尾要求 |
+| 人物原片 → 复制原词 | 无 | 只取当前镜头已存提示词正文，没有改稿要求 |
+| 人物原片 → 复制改稿 | `raw` | 只含本版角色、文件、待发意见和带时间的草稿，附简短首尾帧提醒，仍须遵守第 4 节 |
+| 成片 → 复制改稿 | `final` | 带上本版文件、参数、判定、带时间的意见与旧版片尾要求 |
 | 片尾库 → 一键复制提示词 | `ending` | `public/endings.js` 读取 `workspace/data/endings.json` 的 `items[].spec`，按目标成片区间、文案和样片重建片尾 |
 | 意见汇总 → 复制给 Agent | `batch` | `public/review.js` 仅取待发意见。`public/review-handoff.js` 为带意见的交接追加签收命令，见第 6 节 |
 
@@ -182,6 +184,7 @@ python3 -B production_task.py export TASK_ID NEW_HANDOFF_NAME
 
 按时间点定位原片、转场或后期图层，只修改涉及的部分。对于已保存的意见，核对 `roles[].notes[]` 中的 `output`、`shot`、`file` 和 `time`，确认目标版本。
 
+- 原片单镜改稿可能带未保存的草稿。以消息里的版本、文件和时间为准，不据此批量签收。先查能否复用，确需重拍仍按第 4 节逐轮审帧。
 - 悬停或点缩略图仅供试看。右栏的「一键复制提示词」只复制当前成片和所点样式的改稿要求，不写入意见，也不会启动渲染。
 - 收到粘贴的片尾提示词时，按其中的目标文件、时间段和原生片尾文件定位。此类直接请求没有签收编号。使用本片的净版、文案、品牌及声音重建片尾，保留旧版，按第 5 节另交新版并核对实际导出效果。
 - 旧版已保存的片尾意见仍按原流程签收。核对意见文字和 `endingRequest.start/stop`。带 `sample` 时按 `inPoint/outPoint` 取样，`local=true` 从 `workspace/media/` 读，否则从 `workspace/out/` 读。只有模板时按 `template`、`spec` 和 `copy` 核对旧意见，缺少描述时可查 `public/endings.js` 的 `legacyTemplates`。

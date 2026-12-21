@@ -83,9 +83,10 @@ function rawLibrary(){
   '<div class="filmView"><video id="finalVideo" aria-label="'+esc(o.name)+' 原片" playsinline preload="auto" src="'+url(c.file)+'"></video></div><div class="meta"><span>'+spec(c.meta)+'　'+c.meta.frames+' 帧</span><span>'+c.meta.duration.toFixed(2)+' s</span></div></article>'+
   '<aside class="tools filmInfo"><div class="row between"><h2>'+esc(o.name)+'</h2><span class="stageTag raw">'+(c.approved?'已选定':'待审核')+'</span></div>'+
   '<div class="rawMeta"><span class="small">'+esc([c.label,c.model].filter(Boolean).join(' · '))+'</span><div id="rawLinked"></div></div>'+
-  (prompt||plan?.acting?'<details class="pipeDetails"><summary><span>镜头提示词</span><em>展开</em></summary><div class="pipeBody">'+
+  (prompt||plan?.acting?'<div class="rawPrompt"><details class="pipeDetails"><summary><span>镜头提示词</span><em>展开</em></summary><div class="pipeBody">'+
    (plan?.acting?'<div><b>镜头动作</b><p class="promptRead">'+esc(plan.acting)+'</p></div>':'')+
-   (prompt?'<p class="promptRead">'+esc(prompt)+'</p>':'')+'</div></details>':'')+
+   (prompt?'<p class="promptRead">'+esc(prompt)+'</p>':'')+'</div></details>'+
+   (prompt?'<button type="button" class="plain" id="copyRawPrompt" title="只复制镜头提示词正文">'+icon('copy')+'复制原词</button>':'')+'</div>':'')+
   '<div class="rule"></div><div id="filmNotes"></div></aside>';
  bindPreviewControls($('finalVideo'));
  const fl=document.querySelector('#library .filmList');if(fl)fl.scrollTop=prevListY;
@@ -98,6 +99,7 @@ function rawLibrary(){
   if(row.left<box.left||row.right>box.right)fl.scrollLeft+=row.left-box.left-(box.width-row.width)/2;
  }
  $('copyRawFile').onclick=()=>copyLocalFile('media',c.file);
+ if($('copyRawPrompt'))$('copyRawPrompt').onclick=()=>copyText(prompt,'已复制镜头提示词原文');
  all('[data-take]').forEach(btn=>btn.onclick=()=>{
   const t=takes[+btn.dataset.take];if(t===selected)return;
   focusRawRole=t.o.id;focusRawId=t.c.id;rawLibrary();
@@ -176,7 +178,7 @@ function formatBatch(who='all'){
   const todo=o.notes.filter(n=>ReviewHandoff.pending(o,n));if(!todo.length)continue;
   result.push('','【'+o.name+' / '+o.id+' · '+o.kind+'】');
   for(const n of todo.sort((a,b)=>a.time-b.time)){
-   const f=feedbackStage(n)==='raw'?'media/'+(n.file||o.clips.find(c=>c.id===n.shot)?.file||o.ref):n.file?'out/'+n.file:'media/'+o.ref;
+   const f=feedbackStage(n)==='raw'?'media/'+(n.file||o.clips.find(c=>c.id===n.shot)?.file||o.ref||o.portrait):n.file?'out/'+n.file:'media/'+o.ref;
    result.push('- '+fmt(n.time)+' · '+(n.version||clipTag(o,n.shot))+' · workspace/'+f+' · #'+n.id+'  '+n.text);
   }
   for(const id of new Set(todo.map(n=>n.output).filter(Boolean))){
@@ -198,10 +200,23 @@ function focusQuickNote(){
  if(inp){inp.focus();inp.scrollIntoView({block:'nearest'})}
 }
 
-function buildFilmRevisionPrompt(owner,e,items,raw,take){
- const decLabel=e?(e.decision==='keep'?'要这条（通过微调）':e.decision==='drop'?'不要这条（推倒重做/大改）':'待审'):'原片审片';
- const fileStr=raw?('media/'+take.file):('out/'+e.file);
- const meta=raw?take.meta:e.meta;
+function buildFilmRevisionPrompt(owner,e,items,raw,take,input){
+ if(raw){
+  const notes=items.filter(n=>ReviewHandoff.pending(owner,n));
+  // A draft belongs to the time the author began typing. Copying never saves it.
+  const draft=input?.value.trim();
+  if(draft)notes.push({time:Number(input.dataset.lockedTime??0),text:draft});
+  if(!notes.length)return '';
+  const version=owner.clips.findIndex(c=>c.id===take.id)+1;
+  return [
+   '请修改 '+owner.name+' 的原片 V'+version+'（workspace/media/'+take.file+'）。',
+   ...notes.sort((a,b)=>a.time-b.time).map(n=>fmt(n.time)+'　'+n.text),
+   StudioPrompts.get('raw')
+  ].join('\n');
+ }
+ const decLabel=e.decision==='keep'?'要这条（通过微调）':e.decision==='drop'?'不要这条（推倒重做/大改）':'待审';
+ const fileStr='out/'+e.file;
+ const meta=e.meta;
  const lines=[
   '【Studio 版本修改】',
   '项目 · '+owner.name+(owner.title?'（'+owner.title+'）':''),
@@ -210,7 +225,7 @@ function buildFilmRevisionPrompt(owner,e,items,raw,take){
   '',
   '时间点意见'
  ];
- const endingRequest=raw?'':Endings.textFor(e);
+ const endingRequest=Endings.textFor(e);
  if(items.length){
   items.sort((a,b)=>a.time-b.time).forEach((n,i)=>lines.push((i+1)+'. ['+fmt(n.time)+'] '+n.text));
  }else if(!endingRequest){
@@ -220,7 +235,7 @@ function buildFilmRevisionPrompt(owner,e,items,raw,take){
  lines.push(
   '',
   '交付要求',
-  StudioPrompts.get(raw?'raw':'final'),
+  StudioPrompts.get('final'),
   endingRequest?'按指定样式重做片尾并交付可审阅的新版，保留旧版。':'在当前工作区保留旧版，交付新版和审核链接，说明改动。需重新生成镜头时先核对本次授权。'
  );
  return lines.join('\n');
@@ -233,13 +248,14 @@ function refreshFilmNotes(){
  const shot=raw?focusRawId:e?.clip;
  const take=owner?.clips.find(c=>c.id===shot);
  if(!owner||!(raw?take:e))return;
- const items=owner.notes.filter(n=>!n.done&&(raw?feedbackStage(n)==='raw'&&n.shot===shot:n.output===e.id)).sort((a,b)=>a.time-b.time);
+ const items=owner.notes.filter(n=>!n.done&&(raw
+  ?feedbackStage(n)==='raw'&&n.shot===shot&&!n.output&&(!n.file||n.file===take.file)
+  :n.output===e.id)).sort((a,b)=>a.time-b.time);
  const v=$('finalVideo');
  $('filmNotes').innerHTML=ReviewDesk.noteView(items,v);
  if(!raw){ReviewDesk.markers(e,items);Endings.update?.()}
  all('[data-film-time]').forEach(b=>b.onclick=()=>{$('finalVideo').pause();$('finalVideo').currentTime=+b.dataset.filmTime});
  $('allFinal').onclick=()=>reviewCenter(owner.id);
- $('copyFilmPrompt').onclick=()=>ReviewHandoff.copyFilm(owner,e,items,raw,take);
  if(v&&!v.dataset.boundTime){
   v.dataset.boundTime='1';
   const sync=()=>{
@@ -250,6 +266,15 @@ function refreshFilmNotes(){
  }
  const qi=$('quickInput'),qs=$('quickSave');
  const draft=ReviewDesk.bindDraft(qi,v,raw?'raw-'+owner.id+'-'+shot:'final-'+e.id);
+ const copy=$('copyFilmPrompt');
+ copy.onclick=()=>ReviewHandoff.copyFilm(owner,e,items,raw,take,qi);
+ if(raw){
+  copy.setAttribute('aria-label','复制本版原片改稿');
+  copy.onmouseenter=copy.onfocus=()=>{
+   copy.title=buildFilmRevisionPrompt(owner,null,items,true,take,qi)||
+    (items.length?'本版意见已交接，没有新的待发意见':'请先写下本版修改意见');
+  };
+ }
  qs.onclick=async()=>{
   const lines=qi.value.split(/\n+/).map(s=>s.trim()).filter(Boolean);
   if(!lines.length){qi.focus();return toast('请先输入意见')}

@@ -59,12 +59,18 @@ const ReviewHandoff=(()=>{
     try{await navigator.clipboard.writeText(content);toast('已复制 '+entries.length+' 条，等待 Agent 签收')}
     catch{openReview('复制给 Agent','<textarea id="fbCopy" rows="12" readonly>'+esc(content)+'</textarea><p class="tip">按 ⌘C 或 Ctrl+C 复制。</p>','writeModal');$('fbCopy').select()}
   }
-  async function copyFilm(owner,e,items,raw,take){
+  async function copyFilm(owner,e,items,raw,take,input){
     if(!StudioPrompts.ready())return;
     if(!await sync())return toast('无法核对交接记录，请稍后重试');
+    if(raw){
+      if(input&&!input.isConnected)return;
+      const text=buildFilmRevisionPrompt(owner,null,items,true,take,input);
+      if(!text)return toast(items.length?'本版意见已交接，没有新的待发意见':'请先写下本版修改意见');
+      return copyText(text,input?.value.trim()?'已复制本版改稿，含未保存的草稿':'已复制本版改稿');
+    }
     const queue=items.filter(n=>pending(owner,n));
-    if(items.length&&!queue.length&&(raw||!Endings.textFor(e)))return toast('本版意见已交接，没有新的待发意见');
-    const content=buildFilmRevisionPrompt(owner,e,queue,raw,take);
+    if(items.length&&!queue.length&&!Endings.textFor(e))return toast('本版意见已交接，没有新的待发意见');
+    const content=buildFilmRevisionPrompt(owner,e,queue,false,take);
     await copyText(content+instruction(queue.map(n=>({o:owner,n}))));
   }
   function renew(n){

@@ -27,7 +27,7 @@ const StudioPrompts=(()=>{
  function ready(){if(!active)toast(error);return !!active}
  function get(key){
   if(!active?.[key])return error;
-  return ['produce','approve','raw','final','batch'].includes(key)?active[key]+'\n\n'+active.frameReview:active[key];
+  return ['produce','approve','final','batch'].includes(key)?active[key]+'\n\n'+active.frameReview:active[key];
  }
  return {load,ready,get,parse};
 })();

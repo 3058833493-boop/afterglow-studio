@@ -50,6 +50,12 @@ header #notes{background:#302824;color:#ffc19e;border-color:#654636}header #note
 .pipeDetails>summary em{font-style:normal;font-size:12px;color:var(--dim);background:none;width:auto;height:auto}
 .pipeDetails[open]>summary{border-bottom:1px solid #2e2f36}
 .pipeDetails[open]>summary em{color:var(--hot)}
+.rawPrompt{position:relative;margin-top:14px}
+.rawPrompt .pipeDetails{margin-top:0}
+.rawPrompt .pipeBody{grid-template-columns:minmax(0,1fr)}
+.rawPrompt .promptRead{overflow-wrap:anywhere;max-height:34vh;overflow:auto}
+.rawPrompt #copyRawPrompt{position:absolute;right:51px;top:6px;min-height:30px;gap:4px;padding:4px 7px}
+.rawPrompt #copyRawPrompt svg{width:14px;height:14px}
 .pipeBody{padding:11px 13px;display:grid;gap:12px}
 .pipeStep{display:grid;gap:5px;padding-bottom:10px;border-bottom:1px solid #2b2c32}
 .pipeStep:last-child{padding-bottom:0;border-bottom:0}
