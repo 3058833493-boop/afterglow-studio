@@ -22,29 +22,68 @@ function focusReference(id){
  refAudience=refStatus=refComp=refCat='全部';
  refQuery='';
  refFiltersOpen=false;
- focusRef=db.references?.some(x=>x.id===id)?id:null;
+ focusRef=ReviewRefMatch.entries(db).some(x=>x.id===id)?id:null;
  return !!focusRef;
 }
+// The visible copy and the three Agent instructions are separate payloads.
+// Never substitute template text for a missing draft.
 function refParagraphs(cur){
  const raw=String(cur.match?.remakePrompt||'').trim();
- // Keep older, single-language briefs intact until a reviewed translation is available.
- if(raw){
-  const pair=raw.split(/\r?\n[ \t]*\r?\n+/);
-  if(pair.length===2&&/[\u3400-\u9fff]/.test(pair[0])&&/^[A-Za-z0-9"'“‘(]/.test(pair[1]))return pair.map(x=>x.replace(/\s+/g,' '));
-  return [raw.replace(/\s+/g,' ')];
- }
- return StudioPrompts.get('script').split(/\n\s*\n/);
+ return raw?raw.split(/\r?\n[ \t]*\r?\n+/).map(p=>p.trim()):[];
 }
-function refPromptFor(cur,mode='reference'){
- const existing=!!cur.match?.remakePrompt?.trim();
- const key=mode==='reference'&&!existing?'script':mode;
- const pair=StudioPrompts.get(key).split(/\r?\n\s*\r?\n/);
- const parts=existing&&key!=='approve'?refParagraphs(cur):[];
- const src=[cur.id,cur.title,cur.video?'workspace/media/'+cur.video:cur.url].filter(Boolean).join(' · ');
- const advice=key!=='approve'&&String(cur.notes||'').trim();
- const source=i=>(i?'Reference · ':'参考 · ')+src;
- if(parts.length===1||pair.length!==2)return [source(0),...parts,...pair,advice].filter(Boolean).join('\n\n');
- return pair.map((text,i)=>[parts[i],text,source(i),advice?(i?'Feedback · ':'建议 · ')+advice:''].filter(Boolean).join(' ')).join('\n\n');
+function refStage(cur){
+ const m=cur.match||{},body=refParagraphs(cur).join('\n\n');
+ const cast=String(m.selectedCharacter||m.character||'').trim();
+ const authorCast=String(m.remakeFor??m.character??'').trim();
+ const recast=!!body&&cast!==authorCast;
+ const task=m.remakeTaskId?(cur.productionTasks||[]).find(t=>t.id===m.remakeTaskId&&t.refId===cur.id&&!t.archived):null;
+ const outdated=!!m.remakeTaskId&&(!task||task.updatedAt!==m.remakeTaskUpdatedAt);
+ const version=Number(m.remakeRevision)||(body?1:0);
+ const mode=body&&!recast&&!outdated?'approve':cast?'script':'reference';
+ return {body,cast,authorCast,recast,outdated,version,task,mode};
+}
+const refCommands={
+ reference:['推荐角色','复制选角指令','查站内热度、增长和可用原片，推荐人选，等你选择。'],
+ script:['编写翻拍脚本','复制写稿指令','按指定人选写双语翻拍稿和分镜，先交你审核。'],
+};
+function refPromptFor(cur,mode='body'){
+ const {body,cast}=refStage(cur);
+ if(mode==='body')return body;
+ if(!Object.hasOwn(refCommands,mode)||(mode==='script'&&!cast))return '';
+ const instruction=StudioPrompts.get(mode);
+ const source=[cur.id,cur.title,cur.video?'workspace/media/'+cur.video:cur.url?.split(/[?#]/)[0]].filter(Boolean).join(' · ');
+ const context=['参考 / Reference  '+source];
+ if(mode!=='reference')context.push('人选 / Cast  '+(cast||'以当前稿为准 / As written'));
+ const images=typeof RefImages==='undefined'?'':RefImages.handoff(cur.id,cast);
+ if(images&&mode==='script')context.push(images);
+ const notes=String(cur.notes||'').trim();
+ if(notes)context.push('创意建议 / Review notes\n'+notes);
+ return [instruction,...context].join('\n\n');
+}
+function refCreativePanel(cur){
+ const state=refStage(cur),{body,cast,authorCast,recast,outdated,mode,version}=state;
+ const actions=Object.entries(refCommands).map(([key,[label,,tip]])=>{
+  const hint=key==='script'&&!cast?'先指定一个人选，再复制写稿指令':tip;
+  return '<button type="button" data-ref-command="'+key+'" title="'+esc(hint)+'">'+label+'</button>';
+ }).join('');
+ const options=[...new Set([cur.match?.character,authorCast,...(db.roles||[]).map(o=>o.name)].filter(Boolean))];
+ const editor='<form id="refCastForm" hidden><input id="refCastInput" aria-label="指定翻拍角色" maxlength="180" autocomplete="off" list="refCastOptions" placeholder="输入角色名，或选择本地角色">'+
+  '<datalist id="refCastOptions">'+options.map(name=>'<option value="'+esc(name)+'"></option>').join('')+'</datalist>'+
+  '<button type="submit" class="accent sm">选定</button><button type="button" id="refCastCancel" class="sm">取消</button></form>';
+ const current='<div id="refCastLine"><span class="refCastLabel">人选</span><strong title="'+esc(cast)+'">'+esc(cast||'尚未确定')+'</strong>'+
+  '<button type="button" class="plain" id="refCastEdit" aria-controls="refCastForm">'+(cast?'更换':'我已有人选')+'</button></div>';
+ const helper=outdated&&!recast?'对应的制作任务已更新，请先同步最新翻拍稿。':recast?'人选已更换。新稿写回后，就可以按新角色制作。':
+  cast?'选好人了。把写稿指令发给 Agent，双语翻拍稿会写回这里。':'把选角指令发给 Agent，按参考片的关系和动作，从站内找合适的角色。';
+ const draftInfo=mode==='approve'?'':'<p class="refHint">'+helper+'</p>';
+ const paragraphs=refParagraphs(cur).map(p=>'<p lang="'+(/[\u3400-\u9fff]/.test(p)?'zh-CN':'en')+'">'+esc(p)+'</p>').join('');
+ const text=mode==='approve'?RefBB.header(cur,paragraphs,version):body?'<div class="refPromptHead"><h3>翻拍提示词</h3><span class="refDraftVersion">V'+version+'</span>'+
+  '<button type="button" id="refSize" aria-label="调整提示词字号" title="调整字号">Aa</button>'+
+  '<button type="button" id="copyRefPrompt" title="只复制下方翻拍正文，不附加指令或建议">'+icon('copy')+'复制原文</button></div>'+
+  '<div class="refPromptText">'+paragraphs+'</div>':'';
+ const shown=(recast||outdated)&&text?'<details class="refEarlier"><summary>查看旧稿'+(authorCast?' · '+esc(authorCast):'')+'</summary>'+text+'</details>':text;
+ return '<div class="refCommands" role="group" aria-label="复制给 Agent"><span>复制给 Agent</span>'+actions+'</div>'+
+  '<div class="refCast">'+current+editor+draftInfo+'</div>'+
+  (typeof RefImages==='undefined'?'':RefImages.panel(cur.id,cast))+shown;
 }
 function refName(x){
  if(x.competitor==='本地导入')return x.title;
@@ -61,9 +100,11 @@ function refCard(x,activity,selected,n){
   '<span class="refCover">'+icon('video')+img+'<span>'+String(n).padStart(2,'0')+'</span></span>'+
   '<span class="refNames"><b>'+esc(title)+'</b><small>'+esc(meta)+'</small></span></button>';
 }
-function refProductionDetail(cur,activity){
+function refProductionDetail(cur,activity,choices=[cur],historical=false){
  const {films,clips}=activity;
- const m=cur.match||{},parts=refParagraphs(cur),draft=!m.remakePrompt?.trim();
+ const m=cur.match||{},stage=refStage(cur).mode;
+ const primary=stage==='approve'?'<button type="button" class="accent" id="refPrimary" title="复用原片直接剪。补拍先审首尾帧，多镜先询问是否分窗。">'+icon('copy')+'复制整片制作指令</button>':
+  '<button type="button" class="accent" id="refPrimary" data-ref-command="'+stage+'" title="'+esc(refCommands[stage][2])+'">'+icon('copy')+refCommands[stage][1]+'</button>';
  const links=films.length?'<span id="refLinked"></span>':clips.length?
   (clips.length>1?'<select id="refVersion" aria-label="选择关联原片版本">'+clips.map((v,i)=>'<option value="'+i+'">'+esc(v.name||v.label||v.file)+'</option>').join('')+'</select>':'')+
    '<button type="button" id="refHistory">查看原片'+icon('refVisit')+'</button>':'';
@@ -71,17 +112,17 @@ function refProductionDetail(cur,activity){
   ['原片结构',cur.structure],['原片文案',cur.copy],['可借鉴的做法',cur.takeaway],['关联主题',[m.character,m.hotTag].filter(Boolean).join(' · ')],['画面设定',m.persona],['对白参考',m.script]]
   .filter(([,v])=>v).map(([label,v])=>'<dt>'+label+'</dt><dd>'+esc(v)+'</dd>').join('');
  const story=[cur.hook,m.direction].filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
- return '<div id="refInfo" class="filmInfo"><div class="refTitle"><h2 title="'+esc(cur.title)+'">'+esc(refName(cur))+'</h2><span id="refIndex" aria-live="polite"></span></div>'+
-  '<div class="refPromptHead"><h3>'+(draft?'让 AI 写脚本':'翻拍提示词')+'</h3><button type="button" id="refSize" aria-label="调整提示词字号" title="调整字号">Aa</button></div>'+
-  '<div class="refPromptText">'+parts.map((p,i)=>'<p lang="'+(i?'en':'zh-CN')+'">'+esc(p)+'</p>').join('')+'</div>'+
-  '<div class="refRead">'+(story?'<details><summary>开场与剧情</summary>'+story+'</details>':'')+
+ const picker=historical?'<div class="refScripts">历史成片来源<button id="refBack" class="plain">查看保留版</button></div>':
+  choices.length<2?'':'<label class="refScripts">同源翻拍稿<select id="refScriptChoice" aria-label="切换同源翻拍稿">'+
+  choices.map((s,i)=>'<option value="'+esc(s.id)+'" '+(s===cur?'selected':'')+'>'+(i+1)+' · '+esc(ProductionModel.short(s.title)||s.id)+'</option>').join('')+'</select></label>';
+ return '<div id="refInfo" class="filmInfo"><div class="refTitle"><h2 title="'+esc(cur.title)+'">'+esc(refName(cur))+'</h2><span id="refIndex" aria-live="polite"></span></div>'+picker+
+  refCreativePanel(cur)+
+  '<div class="refRead">'+(stage==='approve'?'<details id="refProductionPreview"><summary>查看给 GPT 的整片制作指令</summary><div id="refProductionText"></div></details>':'')+(story?'<details><summary>开场与剧情</summary>'+story+'</details>':'')+
   (research?'<details><summary>参考拆解</summary><dl>'+research+'</dl></details>':'')+'</div></div>'+
-  '<div class="refActions"><textarea id="refNoteInput" aria-label="参考建议" hidden rows="3" placeholder="写下希望保留或调整的细节，复制时一并带上…">'+esc(cur.notes||'')+'</textarea>'+
+  '<div class="refActions"><textarea id="refNoteInput" aria-label="参考建议" hidden rows="3" placeholder="写下想保留或调整的细节，复制给 Agent 时会带上…">'+esc(cur.notes||'')+'</textarea>'+
   '<div class="refActionRow"><button type="button" id="refWrite" aria-expanded="false" aria-controls="refNoteInput">'+icon('refEdit')+
-  '<span>'+(cur.notes?.trim()?'编辑建议':'写建议')+'</span></button><div class="refSend">'+
-  '<button class="accent" id="copyRefPrompt" title="复制给 Agent，审核脚本后再生成">'+icon('copy')+(draft?'复制写脚本提示词':'复制提示词')+'</button>'+
-  '<details id="refNext"><summary aria-label="更多提示词与 BB 提交指令" title="更多提示词与 BB 提交指令">'+icon('chev')+'</summary><div>'+
-  '<button id="copyRefScript" '+(draft?'hidden':'')+'>复制写脚本提示词</button><button id="copyRefApprove">定稿后 · 复制 BB 提交指令</button></div></details></div></div></div>'+
+  '<span>'+(cur.notes?.trim()?'编辑建议':'写建议')+'</span></button>'+
+  (stage==='approve'?'<span class="refAutoHint">补拍先审首尾帧</span>':'')+primary+'</div>'+(stage==='approve'?RefBB.footer():'')+'</div>'+
   (links?'<div class="refLinks">'+links+'</div>':'');
 }
 function refPlayer(cur){
@@ -96,13 +137,23 @@ function refPlayer(cur){
   '</div>'+media+'<div class="refSource" title="'+esc([cur.video,cur.startedAt].filter(Boolean).join(' · '))+'">'+esc(source)+'</div></article>';
 }
 function renderRefs(){
- const list=db.references||[];
- const byRef=new Map(list.map(x=>[x,refActivity(x)]));
+ const catalog=db.references||[],list=catalog.flatMap(ReviewRefMatch.scripts);
+ const owner=new Map(),past=new Map(),byRef=new Map(),summary=new Map();
+ for(const rootRef of catalog){
+  const scripts=ReviewRefMatch.scripts(rootRef);
+  for(const x of scripts){owner.set(x,rootRef);byRef.set(x,refActivity(x))}
+  for(const x of rootRef.sourceHistory||[]){past.set(x.id,x);owner.set(x,rootRef);byRef.set(x,refActivity(x))}
+  const stats=scripts.map(x=>byRef.get(x));
+  summary.set(rootRef,{
+   films:[...new Set(stats.flatMap(a=>a.films))],clips:stats.flatMap(a=>a.clips)});
+ }
+ const count=rows=>new Set(rows.map(x=>owner.get(x))).size;
  const audience=x=>x.audience||'通用';
  const values=items=>['全部',...new Set(items.filter(v=>v&&v!=='全部'))];
- const matches=(x,status)=>status==='全部'||(status==='有成片')===!!byRef.get(x).films.length;
- const indexed=new Map(list.map(x=>[x,[x.title,x.competitor,refCategory(x),x.match?.character,x.hook,
-  x.video,x.adId,x.match?.remakePrompt,...(Array.isArray(x.tags)?x.tags:[])].filter(Boolean).join(' ').toLowerCase()]));
+ const matches=(x,status)=>status==='全部'||(status==='有成片')===!!summary.get(owner.get(x)).films.length;
+ const searchTerms=x=>[x.title,x.competitor,refCategory(x),x.match?.character,x.match?.selectedCharacter,x.hook,
+  x.video,x.adId,x.match?.remakePrompt,...(Array.isArray(x.tags)?x.tags:[])].filter(Boolean).join(' ').toLowerCase();
+ const indexed=new Map(list.map(x=>[x,searchTerms(x)]));
  const choice=(id,label,options,current,count)=>'<label>'+label+'<select id="'+id+'" aria-label="按'+label+'筛选">'+
   options.map(v=>'<option value="'+esc(v)+'" '+(current===v?'selected':'')+'>'+esc(v)+(count?' · '+count(v):'')+'</option>').join('')+'</select></label>';
  const root=$('refs');
@@ -143,48 +194,58 @@ function renderRefs(){
   const cats=values(subset.map(refCategory));
   if(!cats.includes(refCat))refCat='全部';
   const words=refQuery.toLowerCase().trim().split(/\s+/);
-  const filtered=subset.filter(x=>(refCat==='全部'||refCategory(x)===refCat)&&words.every(w=>indexed.get(x).includes(w)));
+  const hits=subset.filter(x=>(refCat==='全部'||refCategory(x)===refCat)&&words.every(w=>indexed.get(x).includes(w)));
+  const cards=new Map();
+  for(const x of hits)if(!cards.has(owner.get(x))||x.id===focusRef)cards.set(owner.get(x),x);
+  const filtered=[...cards.values()];
+  const historical=!refQuery&&[refAudience,refStatus,refComp,refCat].every(x=>x==='全部')&&past.get(focusRef);
   const unlinked=focusRef===null&&!refQuery&&[refAudience,refStatus,refComp,refCat].every(x=>x==='全部');
-  const cur=unlinked?null:filtered.find(x=>x.id===focusRef)||filtered[0]||null;
+  const cur=unlinked?null:historical||filtered.find(x=>x.id===focusRef)||filtered[0]||null;
   if(cur)focusRef=cur.id;
   const loc=new URL(location.href);
+  if(!cur||loc.searchParams.has('ref')&&loc.searchParams.get('ref')!==cur.id||refStage(cur).mode!=='approve')loc.searchParams.delete('bb');
   if(cur)loc.searchParams.set('ref',cur.id);else loc.searchParams.delete('ref');
   if(loc.href!==location.href)history.replaceState(history.state,'',loc);
   const filteredBy=[refAudience,refStatus,refComp,refCat].some(v=>v!=='全部');
-  $('refCount').textContent=filtered.length===list.length?list.length:filtered.length+' / '+list.length;
+  $('refCount').textContent=filtered.length===catalog.length?catalog.length:filtered.length+' / '+catalog.length;
   $('refClear').hidden=!filteredBy&&!refQuery;
   filter.classList.toggle('on',filteredBy||refFiltersOpen);
   filter.setAttribute('aria-expanded',String(refFiltersOpen));
   find.classList.toggle('on',filteredBy||!!refQuery);
   filters.hidden=!refFiltersOpen;
   if(refFiltersOpen){
-   filters.innerHTML=choice('refAudSel','受众',values(list.map(audience)),refAudience,v=>v==='全部'?list.length:list.filter(x=>audience(x)===v).length)+
-    choice('refStatusSel','成片状态',['全部','无成片','有成片'],refStatus,v=>aList.filter(x=>matches(x,v)).length)+
+   filters.innerHTML=choice('refAudSel','受众',values(list.map(audience)),refAudience,v=>v==='全部'?catalog.length:count(list.filter(x=>audience(x)===v)))+
+    choice('refStatusSel','成片状态',['全部','无成片','有成片'],refStatus,v=>count(aList.filter(x=>matches(x,v))))+
     choice('refCompSel','来源',comps,refComp)+choice('refCatSel','分类',cats,refCat);
    if(from)$(from)?.focus({preventScroll:true});
   }
   const pos=scrollTo??listEl.scrollTop,left=listEl.scrollLeft;
-  listEl.innerHTML=filtered.map((x,i)=>refCard(x,byRef.get(x),x===cur,i+1)).join('')||'<p class="empty">暂无参考</p>';
+  listEl.innerHTML=filtered.map((x,i)=>refCard(x,summary.get(owner.get(x)),x===cur,i+1)).join('')||'<p class="empty">暂无参考</p>';
   listEl.scrollTop=pos;listEl.scrollLeft=left;
   const active=listEl.querySelector('[aria-pressed=true]');
   reveal(active);
   if(!host.firstChild||playerRef!==cur){
-   $('refVideo')?.pause();
+   const sameVideo=cur?.video&&playerRef?.video===cur.video?$('refVideo'):null;
+   if(!sameVideo)$('refVideo')?.pause();
    const message=unlinked&&list.length?'未关联参考片，请从左侧选一条。':list.length?'没有匹配的参考片':'拖入视频，或点左侧「＋」导入参考片';
    host.innerHTML=cur?refPlayer(cur):'<article class="filmStage"><div class="refPreviewWrap"><p class="small">'+message+'</p></div></article>';
-   reader.innerHTML=cur?refProductionDetail(cur,byRef.get(cur)):'';
+   if(sameVideo)$('refVideo').replaceWith(sameVideo);
+   reader.innerHTML=cur?refProductionDetail(cur,byRef.get(cur),ReviewRefMatch.scripts(owner.get(cur)),historical):'';
    playerRef=cur;
    if(!cur)return;
    const links=reader.querySelector('.refLinks');
    if(links)host.querySelector('.viewer-bar>span').after(links);
-   bindPreviewControls($('refVideo'));
+   if(!sameVideo)bindPreviewControls($('refVideo'));
    if($('copyRefFile'))$('copyRefFile').onclick=()=>copyLocalFile('media',cur.video);
    bindReader(cur);
   }
-  if(cur)$('refIndex').textContent=String(filtered.indexOf(cur)+1).padStart(2,'0')+' / '+filtered.length;
+  if(cur)$('refIndex').textContent=historical?'历史':String(filtered.indexOf(cur)+1).padStart(2,'0')+' / '+filtered.length;
  }
  function bindReader(cur){
   const {films,clips}=byRef.get(cur);
+  const choose=id=>{focusReference(id);search.value='';refresh()};
+  if($('refScriptChoice'))$('refScriptChoice').onchange=e=>choose(e.target.value);
+  if($('refBack'))$('refBack').onclick=()=>choose(owner.get(cur).id);
   if(films.length)Production.linkFilms($('refLinked'),films);
   else if(clips.length)$('refHistory').onclick=()=>Production.raw(clips[Number($('refVersion')?.value||0)]);
   const note=$('refNoteInput'),write=$('refWrite');
@@ -195,17 +256,64 @@ function renderRefs(){
   };
   note.oninput=()=>{
    cur.notes=note.value;
+   if($('refProductionPreview')?.open)$('refProductionPreview').ontoggle();
    write.querySelector('span').textContent=cur.notes.trim()?'编辑建议':'写建议';
    save();
   };
   setSize(size);
-  $('refSize').onclick=()=>{
+  if($('refSize'))$('refSize').onclick=()=>{
    setSize(sizes[(sizes.indexOf(size)+1)%sizes.length]);
    try{localStorage.setItem('refTextSize',size)}catch{}
   };
-  $('copyRefPrompt').onclick=()=>StudioPrompts.ready()&&copyText(refPromptFor(cur));
-  $('copyRefScript').onclick=()=>StudioPrompts.ready()&&copyText(refPromptFor(cur,'script'));
-  $('copyRefApprove').onclick=()=>StudioPrompts.ready()&&copyText(refPromptFor(cur,'approve'));
+  const original=$('copyRefPrompt');
+  if(original)original.onclick=()=>copyText(refPromptFor(cur),'已复制翻拍原文');
+  const form=$('refCastForm'),input=$('refCastInput'),line=$('refCastLine'),edit=$('refCastEdit');
+  function editCast(open){
+   form.hidden=!open;line.hidden=open;
+   if(open){input.value=refStage(cur).cast;input.focus();input.select()}
+   else edit.focus({preventScroll:true});
+  }
+  edit.onclick=()=>editCast(true);
+  $('refCastCancel').onclick=()=>editCast(false);
+  input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();editCast(false)}};
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   const name=input.value.trim();
+   if(!name){input.focus();return toast('请输入角色名，或从本地角色中选择')}
+   if(name===refStage(cur).cast)return editCast(false);
+   const previous=cur.match;
+   cur.match={...previous,selectedCharacter:name};
+   input.disabled=true;
+   form.querySelectorAll('button').forEach(b=>b.disabled=true);
+   save();
+   try{await flush()}
+   catch{
+    cur.match=previous;input.disabled=false;
+    form.querySelectorAll('button').forEach(b=>b.disabled=false);
+    return;
+   }
+   if(tab!=='refs'||!form.isConnected)return;
+   indexed.set(cur,searchTerms(cur));
+   // Rebuild only this brief. Keep the current film, timecode and selection.
+   host.querySelector('.refLinks')?.remove();
+   const counter=$('refIndex').textContent;
+   reader.innerHTML=refProductionDetail(cur,byRef.get(cur),ReviewRefMatch.scripts(owner.get(cur)),past.has(cur.id));
+   $('refIndex').textContent=counter;
+   const links=reader.querySelector('.refLinks');
+   if(links)host.querySelector('.viewer-bar>span').after(links);
+   bindReader(cur);
+   toast('已选定 '+name);
+  };
+  RefBB.bind(cur);
+  reader.querySelectorAll('[data-ref-command]').forEach(button=>button.onclick=()=>{
+   const key=button.dataset.refCommand;
+   if(!form.hidden){input.focus();return toast('先选定人选，或取消更换')}
+   if(key==='script'&&!refStage(cur).cast)return editCast(true);
+   if(!StudioPrompts.ready())return;
+   const text=refPromptFor(cur,key);
+   if(!text)return toast('请先核对当前稿件和人选');
+   copyText(text,'已'+refCommands[key][1]+'，粘贴到 Agent 对话后发送');
+  });
  }
  function expand(on){
   nav.classList.toggle('expanded',on);
@@ -249,11 +357,11 @@ function renderRefs(){
  root.onkeydown=e=>{
   if(e.key!=='Escape')return;
   if(nav.classList.contains('expanded'))expand(false);
-  root.querySelectorAll('#refMenu,#refNext').forEach(d=>d.open=false);
+  root.querySelectorAll('#refMenu').forEach(d=>d.open=false);
  };
  root.onclick=e=>{
   if(nav.classList.contains('expanded')&&!nav.contains(e.target)&&e.target.isConnected)expand(false);
-  root.querySelectorAll('#refMenu,#refNext').forEach(d=>{if(!d.contains(e.target)||e.target.closest('button,a'))d.open=false});
+  root.querySelectorAll('#refMenu').forEach(d=>{if(!d.contains(e.target)||e.target.closest('button,a'))d.open=false});
  };
  bindRefImport(root);
  refresh('',oldY);

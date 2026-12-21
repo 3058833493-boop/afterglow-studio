@@ -95,7 +95,7 @@ const ReviewDesk=(()=>{
     const title=ReviewFolders.filmLabels(e),sel=focusFinal===e.id;
     const length=fmt(Math.round(e.meta.duration)).split('.')[0].replace(/^0/,'');
     return `<div class="takeWrap"><button class="takeRow ${sel?'on':''}" data-review-id="${esc(e.id)}" aria-current="${sel}" title="${esc(ReviewFolders.filmName(e))} · ${esc(e.file)}">
-      <span class="deskCover"><img alt="" draggable="false" loading="lazy" src="${img(e)}" data-fallback="${url(who(e)?.ref)}"><small>${length}</small></span>
+      <span class="deskCover"><img alt="" draggable="false" loading="lazy" src="${img(e)}" data-fallback="${url(who(e)?.ref||who(e)?.portrait)}"><small>${length}</small></span>
       <span class="takeLines"><span class="takeName"><b>${esc(title.name)}</b>${title.version?`<small>${esc(title.version)}</small>`:''}</span>
         <span class="takeBase">${badge(e)}${e.perfBadge?`<small class="gold">${esc(e.perfBadge)}</small>`:''}
         ${e.settings?.remakeNumber?`<small>模仿 ${esc(e.settings.remakeNumber)}</small>`:''}
@@ -122,12 +122,18 @@ const ReviewDesk=(()=>{
     $('copyFinalFile').innerHTML=icon('copy')+(originalOnly?'复制原文件':'复制文件');
     ReviewPair.refreshNames();
   }
+  // Optional local order links use the same search field as the main desk.
+  const hasOrders=e=>e.perfMeta?.inHouse===true&&e.perfMeta.purchases>0;
+  const orderQuery='内制出单';
+  let openOrders=new URLSearchParams(location.search).get('filter')==='orders';
   function filtered(){
     if(!query.trim())return db.exports;
     const folderNames=ReviewFolders.nameLookup();
     const words=query.trim().toLowerCase().split(/\s+/);
+    if(query.trim()===orderQuery)return db.exports.filter(e=>hasOrders(e)&&e.decision!=='drop').sort((a,b)=>b.perfMeta.purchases-a.perfMeta.purchases);
     return db.exports.filter(e=>{
-      const haystack=[ReviewFolders.filmName(e),ReviewFolders.exportName(e),e.name,who(e)?.name,e.batch,folderNames(e),e.file,e.id,finalTag(e)].join(' ').toLowerCase();
+      const tags=hasOrders(e)?[orderQuery,'自制',e.perfBadge,...(e.perfMeta.ads||[]).map(a=>a.name)]:[];
+      const haystack=[...tags,ReviewFolders.filmName(e),ReviewFolders.exportName(e),e.name,who(e)?.name,e.batch,folderNames(e),e.file,e.id,finalTag(e)].join(' ').toLowerCase();
       return words.every(w=>haystack.includes(w));
     });
   }
@@ -155,6 +161,10 @@ const ReviewDesk=(()=>{
     return filmFilter==='all'?e.decision!=='drop':(e.decision||'wait')===filmFilter;
   }
   function fillList(scrollToActive=false){
+    const page=new URL(location.href);
+    if(query===orderQuery)page.searchParams.set('filter','orders');
+    else if(page.searchParams.get('filter')==='orders')page.searchParams.delete('filter');
+    if(page.href!==location.href)history.replaceState(history.state,'',page);
     const list=$('takeList'),pool=filtered(),offset=list.scrollTop;
     // Each filter's counts reflect the other filter, plus the current search.
     const visible=pool.filter(matchesStatus);
@@ -475,6 +485,13 @@ const ReviewDesk=(()=>{
   }
   function render(){
     cleanup();
+    if(openOrders){
+      openOrders=false;
+      query=orderQuery;
+      const hits=filtered().filter(e=>e.decision!=='drop');
+      if(!hits.length)query='';
+      else if(!hits.some(e=>e.id===focusFinal))focusFinal=hits[0].id;
+    }
     const e=currentExport()||db.exports.find(x=>x.decision!=='drop')||db.exports[0],o=who(e);focusFinal=e.id;
     if(!ReviewFolders.subset([e]).length||(query&&!filtered().includes(e))||!matchesStatus(e)){
       resetFilter();if(e.decision==='drop')filmFilter='drop';
@@ -519,7 +536,7 @@ const ReviewDesk=(()=>{
     };
     const shortcut=root.querySelector('.boundRaw');
     if(shortcut)shortcut.querySelector('img').onerror=ev=>{
-      const frame=o.clips.find(c=>c.id===e.clip)?.ref||o.ref;
+      const frame=o.clips.find(c=>c.id===e.clip)?.ref||o.ref||o.portrait;
       const image=ev.target;image.onerror=null;
       if(frame){image.className='sourceStill';image.src=url(frame)}
       else image.replaceWith(document.createTextNode('▶'));

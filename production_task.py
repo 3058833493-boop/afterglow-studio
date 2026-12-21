@@ -1,4 +1,4 @@
-"""Production handoff. list, show, brief and export never modify Studio.
+"""Production handoff. list, handoff, show, brief and export never modify Studio.
 
 start, apply and link save one task. prompt updates one bilingual reference. No command
 starts a generation, changes a review decision or acknowledges review notes.
@@ -19,6 +19,11 @@ APP = Path(__file__).resolve().parent
 WORKSPACE = APP / "workspace"
 STORE = WORKSPACE / "data/studio.json"
 INSTANCE = WORKSPACE / "data/instance-id"
+FRAME_FIELDS = ("firstFrame", "lastFrame")
+FRAME_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp")
+FRAME_REVIEW_NOTICE = (
+    "纯复用已有原片无需审帧。多镜先询问作者是否分窗口，并给出每个窗口可独立使用的完整提示词。"
+    "每次用 BB 新生成或重试，先生成各镜首尾帧，交作者确认。未确认不得生成视频。")
 LOCAL_PATH = re.compile(
     r"(?i)(?:file://|(?<![a-z])[a-z]:[\\/]|\\\\|~[\\/]|/(?:Users|home|Volumes|private|tmp)/"
     r"|(?:^|[\s:：=(（'\u0022`])/(?!/)[\w.-]+/|(?:^|[\s/\\])\.\.[/\\])"
@@ -97,8 +102,9 @@ def inventory(db, ref, task, digest=False):
         if not sid or sid in ids or slot["kind"] not in ("video", "audio"):
             raise ValueError("镜号重复、为空或素材类型无效")
         ids.add(sid)
-        if slot.get("firstFrame"):
-            add("firstFrame", slot["firstFrame"], slotId=sid)
+        for frame in FRAME_FIELDS:
+            if slot.get(frame):
+                add(frame, slot[frame], slotId=sid)
         if add(slot["kind"], slot.get("file"), slotId=sid):
             ready += 1
     films = {e["id"]: e for e in db.get("exports", [])}
@@ -129,12 +135,74 @@ def inventory(db, ref, task, digest=False):
     })
 
 
-def reference_context(ref):
+def frame_names(shot):
+    frames = {}
+    for key in FRAME_FIELDS:
+        value = shot.get(key)
+        try:
+            validate_filename(value)
+        except ValueError:
+            value = ""
+        frames[key] = value if value.lower().endswith(FRAME_EXTENSIONS) else ""
+    return frames
+
+
+def bb_draft_context(draft, slots=()):
+    """Return editable text, never a submission or a substitute for a version check."""
+    if not isinstance(draft, dict):
+        return None
+    key, shots = draft.get("key"), draft.get("shots")
+    if (not isinstance(key, str) or not key.strip() or LOCAL_PATH.search(key)
+            or not isinstance(shots, list) or not 1 <= len(shots) <= 60):
+        return None
+    frames = {s["id"]: frame_names(s) for s in slots if s.get("kind") == "video"}
+    output = []
+    seen = set()
+    for shot in shots:
+        if not isinstance(shot, dict):
+            return None
+        row = fields(shot, "id name seconds model en zh")
+        sid = row.get("id")
+        if not isinstance(sid, str) or not sid.strip() or sid in seen:
+            return None
+        seen.add(sid)
+        for name in ("name", "model", "en", "zh"):
+            value = row.get(name)
+            row[name] = value if isinstance(value, str) else ""
+        for name, value in frame_names(shot).items():
+            row[name] = frames.get(sid, {}).get(name) or value
+        en = row["en"]
+        row["needsEnglish"] = bool(shot.get("needsEnglish") or not re.search(r"[A-Za-z]", en)
+                                   or re.search(r"[\u3400-\u9fff\r\n]|https?://|(?:^|\s)(?:workspace/)?media/|</?BB_PROMPT>", en, re.I))
+        output.append(row)
+    return {"key": key, "shots": output}
+
+
+def reference_context(ref, task=None):
     """Project only creative context. A candidate is never an assignment."""
     info = fields(ref, "id title competitor category video url audience hook copy structure takeaway")
     info["notes"] = "\n".join(line for line in (ref.get("notes") or "").splitlines()
                               if not LOCAL_PATH.search(line))
-    info["match"] = fields(ref.get("match") or {}, "character hotTag direction persona script remakePrompt")
+    match = ref.get("match") or {}
+    info["match"] = fields(match, "character selectedCharacter hotTag direction persona script "
+                                  "remakePrompt remakeFor remakeTaskId remakeTaskUpdatedAt")
+    info["match"]["remakeRevision"] = prompt_revision(match)
+    saved = match.get("bbDraft")
+    slots = ()
+    if (task and isinstance(saved, dict) and task.get("refId") == ref["id"] and not task.get("archived")
+            and task.get("id") and task["id"] == match.get("remakeTaskId")
+            and task.get("updatedAt") and task["updatedAt"] == match.get("remakeTaskUpdatedAt")):
+        cast = chosen_role(match) or (match.get("character") or "").strip()
+        _, key = bb_key(ref["id"], cast, prompt_revision(match), remake_body(match), task["id"], task["updatedAt"])
+        if key == saved.get("key"):
+            slots = task.get("slots", [])
+    draft = bb_draft_context(saved, slots)
+    if draft:
+        info["match"]["bbDraft"] = draft
+        info["match"]["bbDraftNotice"] = (
+            "先核对 bbDraft.key 与当前参考、人选、脚本版本和任务时间戳。中文仅供审核。"
+            "needsEnglish 为真时暂停提交。仅在版本一致、英文已核对且首尾帧获确认后，向 BB 提交该镜 en。"
+            + FRAME_REVIEW_NOTICE)
     return info
 
 
@@ -143,16 +211,57 @@ def fields(obj, keys):
             and isinstance(obj[k], (str, int, float)) and not LOCAL_PATH.search(str(obj[k]))}
 
 
+def reference_entries(db):
+    """Yield editable records, including shared-video scripts and historical sources."""
+    for ref in db.get("references", []):
+        yield ref
+        yield from ref.get("scriptVariants", [])
+        yield from ref.get("sourceHistory", [])
+
+
+def prompt_revision(match):
+    if not (match.get("remakePrompt") or "").strip():
+        return 0
+    version = match.get("remakeRevision")
+    return version if type(version) is int and version > 0 else 1
+
+
+def chosen_role(match):
+    # Keep a user-supplied group/cast intact, including slash-separated names.
+    return clean((match.get("selectedCharacter") or "").strip())
+
+
+def same_role(left, right):
+    return (left or "").strip().casefold() == (right or "").strip().casefold()
+
+
+def proposal_role(db, ref):
+    match = ref.get("match") or {}
+    selected = chosen_role(match)
+    if selected:
+        return selected
+    # Legacy suggestions for references without an explicit casting choice.
+    info = reference_context(ref)
+    title = re.sub(r"^\s*\d+\s*[｜|·]\s*", "", info.get("title", "")).strip()
+    names = [r["name"] for r in db.get("roles", []) if r.get("name") and
+             title.casefold().startswith(r["name"].split(" (")[0].casefold() + " ")]
+    if len(names) == 1:
+        return names[0]
+    return re.split(r"[/（(]| - ", info["match"].get("character", ""), 1)[0].strip()
+
+
 def start(url, db, ref_id):
-    refs = [r for r in db.get("references", []) if r["id"] == ref_id]
+    refs = [r for r in reference_entries(db) if r["id"] == ref_id]
     if len(refs) != 1:
         raise ValueError("参考 ID 不存在或不唯一")
     ref = refs[0]
+    role = proposal_role(db, ref)
     films = db.get("exports", [])
     film_ids = {e["id"] for e in films}
     delivered = {x.get("taskId") for e in films for x in (e, e.get("settings") or {})}
     pending = [t for t in ref.get("productionTasks", [])
                if not t.get("archived") and t["id"] not in delivered
+               and (not role or same_role(t.get("role"), role))
                and film_ids.isdisjoint(t.get("filmIds", []))]
     if pending:
         task = max(pending, key=lambda t: t.get("updatedAt", 0))
@@ -163,11 +272,6 @@ def start(url, db, ref_id):
     info = reference_context(ref)
     match = info["match"]
     title = re.sub(r"^\s*\d+\s*[｜|·]\s*", "", info.get("title", "")).strip() or ref_id
-    role = re.split(r"[/（(]| - ", match.get("character", ""), 1)[0].strip()
-    names = [r["name"] for r in db.get("roles", []) if r.get("name") and
-             title.casefold().startswith(r["name"].split(" (")[0].casefold() + " ")]
-    if len(names) == 1:
-        role = names[0]
     direction = "\n".join(filter(None, (match.get("direction"), info.get("hook"))))
     task = clean(dict(id="task-" + uuid.uuid4().hex[:12], refId=ref_id, title=title, role=role,
                       brief=direction, casting="", script="", edit="", slots=[], suggestions=[], filmIds=[]))
@@ -175,12 +279,12 @@ def start(url, db, ref_id):
 
 
 def brief(db, ref, task, manifest):
-    info = reference_context(ref)
+    info = reference_context(ref, task)
     task = {"suggestions": [], **task}
     used = {(e.get("role"), e.get("clip")) for e in db.get("exports", [])
             if (e.get("referenceId") or (e.get("settings") or {}).get("referenceId")) == ref["id"]}
     files = {s.get("file") for s in task.get("slots", []) if s.get("file")}
-    names = {task.get("role"), info["match"].get("character")}
+    names = {task.get("role"), chosen_role(info["match"]) or info["match"].get("character")}
     candidates = []
     for role in db.get("roles", []):
         for clip in role.get("clips", []):
@@ -225,20 +329,35 @@ def plan_changes(task, plan):
         video = kind == "video"
         default = task["id"] + "-" + sid + (".mp4" if video else ".wav")
         file = text(slot.get("file", ""), 160) or old.get("file") or default
-        frame = text(slot.get("firstFrame", old.get("firstFrame", "")), 160)
+        frames = {key: text(slot.get(key, old.get(key, "")), 160) for key in FRAME_FIELDS}
         suffixes = (".mp4", ".mov", ".m4v", ".webm") if video else (".mp3", ".aac", ".wav", ".m4a", ".flac", ".ogg")
-        if not file.lower().endswith(suffixes) or (frame and (not video or not frame.lower().endswith((".png", ".jpg", ".jpeg", ".webp")))):
-            raise ValueError(f"{sid} 的素材或首帧扩展名与类型不符")
+        if not file.lower().endswith(suffixes):
+            raise ValueError(f"{sid} 的素材扩展名与类型不符")
         asset("media", file, False)
-        asset("media", frame, False)
+        for frame in frames.values():
+            if frame and (not video or not frame.lower().endswith(FRAME_EXTENSIONS)):
+                raise ValueError(f"{sid} 的首尾帧仅支持视频镜头的图片文件名")
+            asset("media", frame, False)
         seconds = slot.get("seconds", old.get("seconds", ""))
         if seconds not in ("", None):
             seconds = float(seconds)
             if not 0 < seconds <= 600:
                 raise ValueError(f"{sid} 时长应大于 0 且不超过 600 秒")
-        row = dict(old, id=sid, kind=kind, file=file, firstFrame=frame, seconds=seconds or "")
+        row = dict(old, id=sid, kind=kind, file=file, seconds=seconds or "")
+        if video:
+            row.update(frames)
         for key in ("name", "model", "prompt"):
             row[key] = text(slot.get(key, old.get(key, "")), 20000 if key == "prompt" else 180)
+        if video:
+            keep = row["prompt"] == (old.get("prompt") or "").strip()
+            zh = text(slot.get("promptZh", old.get("promptZh", "") if keep else ""))
+            if zh and (not re.search(r"[一-鿿]", zh) or re.search(r"[\r\n]", zh)):
+                raise ValueError(f"{sid} 的 promptZh 应为一整段中文审核稿")
+            if zh and row["prompt"] and (not re.search(r"[A-Za-z]", row["prompt"])
+                                         or re.search(r"[一-鿿\r\n]", row["prompt"])):
+                raise ValueError(f"{sid} 的 prompt 应为一整段英文纯画面词")
+            if zh or "promptZh" in old or "promptZh" in slot:
+                row["promptZh"] = zh
         row["name"] = row["name"] or sid
         changes["slots"].append(row)
     if not any(s["kind"] == "video" for s in changes["slots"]):
@@ -261,8 +380,163 @@ def link_changes(db, pairs, task, fid):
     return {} if fid in ids else {"filmIds": ids + [fid]}
 
 
-def publish_prompt(url, db, ref_id, file):
-    refs = [item for item in db.get("references", []) if item["id"] == ref_id]
+def prompt_binding(db, ref, task_id, match=None):
+    pairs = [(r, t) for r in reference_entries(db) for t in r.get("productionTasks", [])
+             if t.get("id") == task_id]
+    if not task_id or len(pairs) != 1 or pairs[0][0] is not ref:
+        raise ValueError("任务 ID 不唯一或不属于这条翻拍稿")
+    task = pairs[0][1]
+    stamp = task.get("updatedAt")
+    if (task.get("refId") != ref["id"] or task.get("archived")
+            or not (task.get("script") or "").strip() or type(stamp) is not int or stamp <= 0):
+        raise ValueError("请先确认同一参考下的有效任务、完整脚本和版本时间")
+    if match is None:
+        match = ref.get("match") or {}
+    cast = chosen_role(match) or (match.get("character") or "").strip()
+    if not cast or not (same_role(cast, task.get("role")) or
+                        same_role(re.split(r"[（(]", cast, 1)[0], task.get("role"))):
+        raise ValueError("任务人选与当前参考不一致，请先确认人选再绑定")
+    return task_id, stamp
+
+
+def remake_body(match):
+    raw = (match.get("remakePrompt") or "").strip()
+    return "\n\n".join(p.strip() for p in re.split(r"\r?\n[ \t]*\r?\n+", raw))
+
+
+def bb_key(ref_id, cast, version, body, task_id, updated_at):
+    """Mirror ref-bb.js sourceKey and JSON.stringify, including non-BMP characters."""
+    stamp = 2166136261
+    for c in body:
+        stamp = ((stamp ^ ord(c)) * 16777619) & 0xffffffff
+    tag = f"{stamp:x}"
+    return tag, json.dumps([ref_id, cast, version, tag, task_id, updated_at],
+                           ensure_ascii=False, separators=(",", ":"))
+
+
+def linked_clips(db, ref_id, videos):
+    """A shared source video, a character name or a similar filename is not a link."""
+    used = set()
+    for film in db.get("exports", []):
+        refs = {x["referenceId"] for x in (film, film.get("settings") or {}) if x.get("referenceId")}
+        if refs == {ref_id} and film.get("role") and film.get("clip"):
+            used.add((film["role"], film["clip"]))
+    files = {}
+    for shot in videos:
+        if shot.get("file"):
+            files.setdefault(shot["file"], []).append(shot["id"])
+    rows = []
+    for role in db.get("roles", []):
+        for clip in role.get("clips", []):
+            if (clip.get("referenceId") != ref_id and (role["id"], clip["id"]) not in used
+                    and clip.get("file") not in files):
+                continue
+            row = fields(clip, "id file label model approved")
+            row.update(roleId=role["id"], role=role.get("name", ""),
+                       slotIds=files.get(clip.get("file"), []),
+                       meta=fields(clip.get("meta") or {}, "w h fps frames duration"),
+                       **asset("media", row.get("file"), False))
+            rows.append(row)
+    # A bound take can be on disk before it has been registered in the raw library.
+    for filename in sorted(files.keys() - {row.get("file") for row in rows}):
+        item = asset("media", filename, False)
+        if item["state"] == "present":
+            rows.append(dict(file=filename, slotIds=files[filename], registered=False, **item))
+    return rows
+
+
+def handoff(db, ref_id):
+    """Read a single current brief. Never look up or create a task by recency."""
+    refs = [r for r in reference_entries(db) if r["id"] == ref_id]
+    if len(refs) != 1:
+        raise ValueError("参考 ID 不存在或不唯一")
+    ref = refs[0]
+    m = ref.get("match") or {}
+    original = (m.get("character") or "").strip()
+    cast = chosen_role(m) or original
+    author = original if m.get("remakeFor") is None else m["remakeFor"].strip()
+    body = remake_body(m)
+    version = prompt_revision(m)
+    task_id, bound_at = m.get("remakeTaskId") or "", m.get("remakeTaskUpdatedAt") or 0
+    stamp, key = bb_key(ref_id, cast, version, body, task_id, bound_at)
+    # Do not copy archive text, old scripts or unverified bbDraft into the response.
+    info = reference_context(dict(ref, match={}))
+    info["match"] = fields(m, "character selectedCharacter")
+    info["match"]["remakeRevision"] = version
+    result = dict(refId=ref_id, cast=cast, version=version, stamp=stamp, reference=info,
+                  taskId=task_id, taskBoundAt=bound_at, taskUpdatedAt=0,
+                  bbShots=[], missingShotIds=[], shotFrames={}, frameReviewRequired=True,
+                  frameReviewScope="bb_new_or_retry_only", frameReviewNotice=FRAME_REVIEW_NOTICE)
+    videos = []
+
+    def finish(status, reason):
+        return clean(dict(result, clips=linked_clips(db, ref_id, videos), bbStatus=status, reason=reason))
+
+    if not body or cast != author:
+        return finish("needs_script", "尚无当前人选的翻拍稿，请先写稿。")
+    if task_id:
+        try:
+            _, actual = prompt_binding(db, ref, task_id)
+        except ValueError:
+            return finish("needs_review", "绑定任务不存在、已归档或与当前参考和人选不一致。")
+        result["taskUpdatedAt"] = actual
+        if type(bound_at) is not int or bound_at != actual:
+            return finish("needs_review", "任务已更新，请先同步本版翻拍稿。")
+        task = next(t for t in ref["productionTasks"] if t["id"] == task_id)
+        videos = [s for s in task.get("slots", []) if s.get("kind") == "video"]
+        # Preserve registered frame filenames even when a take still needs its prompt.
+        result["shotFrames"] = {s["id"]: frame_names(s) for s in videos
+                                if any(s.get(name) for name in FRAME_FIELDS)}
+    elif bound_at:
+        return finish("needs_review", "缺少对应的任务 ID，请先核对绑定。")
+    info["match"].update(remakePrompt=body, remakeFor=cast)
+    saved = m.get("bbDraft")
+    shots = []
+    if isinstance(saved, dict) and saved.get("key") == key:
+        draft = bb_draft_context(saved, videos)
+        if not draft:
+            return finish("needs_review", "本稿的 BB 原片词结构异常，请核对。")
+        shots = draft["shots"]
+        if task_id and not {s["id"] for s in shots}.issubset({s["id"] for s in videos}):
+            return finish("needs_review", "本稿的镜号与绑定任务不一致，请核对。")
+    # A saved edit wins for its exact shot. Never fall back to an earlier English
+    # take when the Chinese edit is still awaiting confirmation.
+    edited = {s["id"] for s in shots}
+    missing = []
+    for slot in videos:
+        if slot["id"] in edited:
+            continue
+        if not (slot.get("prompt") or slot.get("promptZh") or slot.get("needsEnglish")):
+            missing.append(slot["id"])
+            continue
+        row = fields(slot, "id name seconds firstFrame lastFrame model needsEnglish")
+        row.update(en=slot.get("prompt"), zh=slot.get("promptZh"))
+        draft = bb_draft_context(dict(key=key, shots=[row]))
+        if not draft:
+            return finish("needs_review", "请核对任务镜号和原片词。")
+        shots.extend(draft["shots"])
+    if any(s["needsEnglish"] for s in shots):
+        return finish("needs_review", "英文原片词缺失、未同步或含不适合发送的内容，请先核对。")
+    if saved and not shots:
+        try:
+            previous = json.loads(saved["key"])
+        except (KeyError, TypeError, ValueError):
+            previous = None
+        if not isinstance(previous, list) or len(previous) != 6 or previous[:2] == [ref_id, cast]:
+            return finish("needs_review", "此前修改的 BB 原片词与本版不一致，请先核对。")
+    if videos:
+        order = {s["id"]: i for i, s in enumerate(videos)}
+        shots.sort(key=lambda s: order[s["id"]])
+    result.update(bbShots=shots, missingShotIds=missing)
+    result["shotFrames"].update({s["id"]: frame_names(s) for s in shots
+                                 if any(s.get(name) for name in FRAME_FIELDS)})
+    if not shots or missing:
+        return finish("derive_if_missing", "先核对现有原片，仅为确实缺少的镜头按当前翻拍稿补词。")
+    return finish("ready", "先核对已有原片与本次制作范围。需生成视频时，作者确认首尾帧后才可提交该镜 en。")
+
+
+def publish_prompt(url, db, ref_id, file, task_id=None, cast=None):
+    refs = [item for item in reference_entries(db) if item["id"] == ref_id]
     if len(refs) != 1:
         raise ValueError("参考 ID 不存在或不唯一")
     if file.is_symlink() or not file.is_file() or file.stat().st_size > 160000:
@@ -276,11 +550,59 @@ def publish_prompt(url, db, ref_id, file):
     prompt = "\n\n".join(part.strip() for part in parts)
     ref = refs[0]
     current = ref.get("match") or {}
-    changes = {} if current.get("remakePrompt") == prompt else {"match": dict(current, remakePrompt=prompt)}
-    return save(url, db, ref, changes, reference=True)
+    # A chat-only selection can be bound atomically with the approved text.
+    if cast is None and task_id and not (chosen_role(current) or current.get("character")):
+        task = next((t for t in ref.get("productionTasks", []) if t.get("id") == task_id), {})
+        cast = task.get("role")
+    pending = current
+    if cast is not None:
+        cast = clean(cast.strip())
+        if not cast or len(cast) > 180 or "\n" in cast or "\r" in cast:
+            raise ValueError("请提供 1 到 180 字的单行角色名称")
+        pending = dict(current, selectedCharacter=cast)
+    character = chosen_role(pending) or (current.get("character") or "").strip()
+    # In older records, a brief belongs to the original character, even after recasting.
+    previous = current.get("remakeFor", current.get("character") or "")
+    revised = current.get("remakePrompt") != prompt or previous != character
+    old_binding = current.get("remakeTaskId"), current.get("remakeTaskUpdatedAt")
+    if task_id is not None:
+        binding = prompt_binding(db, ref, task_id, pending)
+    else:
+        # A changed brief needs a new explicit binding. Replays are idempotent.
+        binding = (None, None) if revised else old_binding
+    version = prompt_revision(current) + int(revised or binding != old_binding)
+    updated = dict(pending, remakePrompt=prompt)
+    # An unbound first brief belongs to match.character and implicitly has revision 1.
+    if version != 1 or binding[0] or chosen_role(pending) or "remakeFor" in current:
+        updated.update(remakeFor=character, remakeRevision=version)
+    if binding[0]:
+        updated.update(remakeTaskId=binding[0], remakeTaskUpdatedAt=binding[1])
+    else:
+        updated.pop("remakeTaskId", None)
+        updated.pop("remakeTaskUpdatedAt", None)
+    changes = {} if current == updated else {"match": updated}
+    result = save(url, db, ref, changes, reference=True)
+    return dict(result, remakeRevision=version, remakeTaskId=binding[0], remakeTaskUpdatedAt=binding[1])
 
 
-def save(url, db, task, changes, *, create_in=None, reference=False):
+def record_delivery(ref, task, now):
+    """Register delivered files without invalidating a current creative binding."""
+    previous = task.get("updatedAt", 0)
+    task["updatedAt"] = max(now, previous + 1)
+    m = ref.get("match") or {}
+    if (task["id"] != m.get("remakeTaskId") or previous != m.get("remakeTaskUpdatedAt")
+            or task.get("refId") != ref["id"] or task.get("archived")):
+        return
+    m["remakeTaskUpdatedAt"] = task["updatedAt"]
+    draft = m.get("bbDraft")
+    if isinstance(draft, dict):
+        cast = chosen_role(m) or (m.get("character") or "").strip()
+        args = ref["id"], cast, prompt_revision(m), remake_body(m), task["id"]
+        if bb_key(*args, previous)[1] == draft.get("key"):
+            draft["key"] = bb_key(*args, task["updatedAt"])[1]
+
+
+def save(url, db, task, changes, *, create_in=None, reference=False, delivery_ref=None):
     port = int(os.environ.get("STUDIO_PORT", "18474"))
     address = f"http://127.0.0.1:{port}"
     if not 1 <= port <= 65535 or url not in (None, address, address + "/"):
@@ -328,6 +650,9 @@ def save(url, db, task, changes, *, create_in=None, reference=False):
     if changed:
         if reference:
             task.update(changes)
+        elif delivery_ref is not None:
+            task.update(changes)
+            record_delivery(delivery_ref, task, int(time.time() * 1000))
         else:
             task.update(changes, updatedAt=max(int(time.time() * 1000), task.get("updatedAt", 0) + 1))
         payload = dict(rev=rev, references=db["references"], roles=db["roles"])
@@ -347,6 +672,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list")
+    sub.add_parser("handoff", help="只读本条参考、关联原片与当前版本的视频镜头词").add_argument("id", metavar="REF_ID")
     sub.add_parser("show").add_argument("id")
     sub.add_parser("brief").add_argument("id")
     for command in ("start", "apply", "link", "prompt"):
@@ -354,6 +680,8 @@ def main():
         write.add_argument("id", metavar="refId" if command in ("start", "prompt") else "taskId")
         if command == "prompt":
             write.add_argument("--file", type=Path, required=True, help="UTF-8 中文段落、空行、英文段落")
+            write.add_argument("--task", metavar="TASK_ID", help="绑定此参考下已确认角色的任务")
+            write.add_argument("--cast", help="明确指定本稿角色，可省略以沿用工作台人选")
         elif command == "apply":
             write.add_argument("plan", type=Path)
         elif command == "link":
@@ -366,11 +694,13 @@ def main():
     if not checked(STORE).is_file():
         raise ValueError("工作区缺失或含链接，请先启动当前项目的工作台")
     db = json.loads(STORE.read_text(encoding="utf-8"))
+    if args.command == "handoff":
+        return handoff(db, args.id)
     if args.command == "prompt":
-        return publish_prompt(args.url, db, args.id, args.file)
+        return publish_prompt(args.url, db, args.id, args.file, args.task, args.cast)
     if args.command == "start":
         return start(args.url, db, args.id)
-    pairs = [(ref, task) for ref in db.get("references", [])
+    pairs = [(ref, task) for ref in reference_entries(db)
              for task in ref.get("productionTasks", [])]
     if args.command == "list":
         return clean([dict({k: t.get(k) for k in ("id", "title", "role", "updatedAt")},
@@ -384,9 +714,13 @@ def main():
             raise ValueError("参考 ID 不符或任务已归档")
         if args.command == "apply":
             changes = plan_changes(task, json.loads(args.plan.read_text(encoding="utf-8")))
+            selected = chosen_role(ref.get("match") or {})
+            if selected and any(name and not same_role(name, selected)
+                                for name in (task.get("role"), changes.get("role"))):
+                raise ValueError("人选已变化，请重新 start 当前参考，保留旧人选的任务")
         else:
             changes = link_changes(db, pairs, task, args.export_id)
-        return save(args.url, db, task, changes)
+        return save(args.url, db, task, changes, delivery_ref=ref if args.command == "link" else None)
     task = clean(task)
     manifest = inventory(db, ref, task, args.command == "export")
     if args.command == "brief":

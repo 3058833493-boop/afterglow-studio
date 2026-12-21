@@ -10,7 +10,8 @@ import secrets
 import sys
 import time
 
-from production_task import INSTANCE, WORKSPACE, checked, clean
+from production_task import (INSTANCE, WORKSPACE, checked, clean, handoff,
+                             record_delivery, reference_entries)
 
 
 def fingerprint(stream, destination=None):
@@ -31,7 +32,7 @@ def unique(rows, key):
 
 def records(db, kind):
     if kind == "ref":
-        return ((r, r["video"]) for r in db.get("references", []) if r.get("video"))
+        return ((r, r["video"]) for r in reference_entries(db) if r.get("video"))
     if kind == "raw":
         return ((c, c["file"]) for r in db["roles"] for c in r.get("clips", []))
     return ((f, f["file"]) for f in db["exports"])
@@ -61,7 +62,7 @@ def register(data, server):
             with file.open("rb") as stream:
                 if fingerprint(stream) == sha:
                     raise ValueError("已有相同文件，未重复入库，ID " + item["id"])
-    refs = db.setdefault("references", [])
+    refs = list(reference_entries(db))
     ref, task = None, None
     if data.get("task"):
         task = unique([t for r in refs for t in r.get("productionTasks", [])], data["task"])
@@ -97,16 +98,26 @@ def register(data, server):
         links["taskId"] = task["id"]
     images = []
     if kind == "ref":
-        refs.insert(0, dict(**common, title=title, video=name, competitor="本地导入", category="未分类",
-                            audience="通用", match={}, notes="", productionTasks=[]))
+        new_ref = dict(**common, title=title, video=name, competitor="本地导入", category="未分类",
+                       audience="通用", match={}, notes="", productionTasks=[])
+        db.setdefault("references", []).insert(0, new_ref)
         images = [(server.THUMBS, "thumb-ref-" + uid + ".jpg", False)]
         query = "ref=" + uid
     elif kind == "raw":
         poster = uid + ".jpg"
         meta["strip"] = uid + "-strip.jpg"
+        prompt = (slot or {}).get("prompt", "")
         if slot:
+            # Only a current, explicitly bound prompt can override the original slot.
+            if (ref.get("match") or {}).get("remakeTaskId") == task["id"]:
+                current = handoff(db, ref["id"])
+                if current["bbStatus"] in {"needs_review", "needs_script"}:
+                    raise ValueError("请先核对本稿、所选角色与镜头版本再交付原片")
+                take = next((s for s in current["bbShots"] if s["id"] == slot["id"]), None)
+                if take:
+                    prompt = take["en"]
             slot["file"] = name
-            task["updatedAt"] = max(now, task.get("updatedAt", 0) + 1)
+            record_delivery(ref, task, now)
         if data.get("role"):
             owner = unique(db["roles"], data["role"])
         else:
@@ -115,7 +126,7 @@ def register(data, server):
             db["roles"].append(owner)
         owner["clips"].insert(0, dict(**common, **links, file=name, ref=poster, label=title,
                                       approved=False, model=(slot or {}).get("model") or "本地导入",
-                                      prompt=(slot or {}).get("prompt", "")))
+                                      prompt=prompt))
         images = [(folder, poster, False), (folder, meta["strip"], True)]
         query = "raw=" + owner["id"] + "&clip=" + uid
     else:
@@ -140,7 +151,7 @@ def register(data, server):
                                      settings=settings, decision="", tail=extra, batch="本地导入"))
         if task:
             task.setdefault("filmIds", []).append(uid)
-            task["updatedAt"] = max(now, task.get("updatedAt", 0) + 1)
+            record_delivery(ref, task, now)
         images = [(server.THUMBS, "thumb-" + uid + ".jpg", False),
                   (server.THUMBS, "strip-" + uid + ".jpg", True)]
         query = "final=" + uid

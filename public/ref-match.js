@@ -5,6 +5,9 @@ const ReviewRefMatch=(()=>{
   const clean=value=>typeof value==='string' ? value.trim().replace(/^\/?media\//,'') : '';
   const list=value=>Array.isArray(value)?value:[value];
   const key=value=>String(value??'').trim().replace(/^https?:\/\/[^#]*[?&]id=(\d+).*$/i,'$1');
+  // One video per shelf entry. Jobs and older exports still resolve their exact brief.
+  const scripts=ref=>[ref,...(ref.scriptVariants||[])];
+  const entries=db=>(db.references||[]).flatMap(ref=>[...scripts(ref),...(ref.sourceHistory||[])]);
   function sourceTitle(ref){
     if(!ref||ref.adId)return '';
     const name=String(ref.platforms||'').trim().match(/^(?:对标)?(?:实投)?(?:原视频|原底片|对照旧片)[：:]\s*(.+)/)?.[1];
@@ -14,7 +17,7 @@ const ReviewRefMatch=(()=>{
       .replace(/\s*·\s*(?:复刻|复用|重写).*$/,'').trim();
   }
   function resolve(db,e){
-    const roles=db.roles||[],exports=db.exports||[],refs=db.references||[];
+    const roles=db.roles||[],exports=db.exports||[],refs=entries(db);
     const owner=roles.find(o=>o.id===e.role),clip=owner?.clips?.find(c=>c.id===e.clip);
     const settings=e.settings||{};
     // Some briefs point to an in-house character clip instead of a reference ad.
@@ -71,7 +74,7 @@ const ReviewRefMatch=(()=>{
     for(const f of matches)add(f,'本版候选');
     for(const f of linked)add(f,linkedOnly?'原片参考':'原片候选');
     add(owner?.refAd,'角色候选');
-    for(const f of catalog.keys())add(f,'参考库');
+    for(const ref of db.references||[])add(ref.video,'参考库');
     // Some production series (e.g. POV) register an ad only on their exports.
     for(const x of exports)add(x.settings?.referenceFile||x.referenceFile,'本地参考');
     // Two scripts can use the same ad. The player needs the file, but the
@@ -83,5 +86,5 @@ const ReviewRefMatch=(()=>{
     const record=exact||ad||catalog.get(selected);
     return {selected,refId:record?.id||'',options:[...options.values()]};
   }
-  return {resolve};
+  return {resolve,scripts,entries};
 })();

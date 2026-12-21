@@ -11,14 +11,14 @@ const Production=(()=>{
  }
  // A task link must never open a sibling task's cut just because they share a reference.
  function legacy(id){
-   const ref=db.references.find(r=>r.productionTasks?.some(t=>t.id===id));
+   const ref=ReviewRefMatch.entries(db).find(r=>r.productionTasks?.some(t=>t.id===id));
    const task=ref?.productionTasks.find(t=>t.id===id);
    const group=task?null:M.groups().find(g=>g.id===id);
    const films=task?db.exports.filter(f=>M.linked(f,task)).sort((a,b)=>b.at-a.at):group?.films||[];
    const latest=films.find(f=>f.decision!=='drop');
    if(latest)return review(latest.id);
-   const source=ref||group?.ref||db.references.find(r=>'history-'+r.id===id);
-   if(source){focusRef=source.id;return switchTab('refs')}
+   const source=ref||group?.ref||ReviewRefMatch.entries(db).find(r=>'history-'+r.id===id);
+   if(source){focusReference(source.id);return switchTab('refs',false)}
    if(films.length)return review(films[0].id);
    switchTab('library');
    if(id)toast('未找到关联素材，已返回成片审阅');

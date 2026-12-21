@@ -83,10 +83,14 @@
 #refs .refTitle h2{font-size:clamp(21px,2.1vw,32px);font-weight:660;line-height:1.25;letter-spacing:-.45px}
 #refs #refIndex{font-variant-numeric:tabular-nums;font-size:15px;color:#b3b4bd;flex:none}
 #refs .refPromptHead{padding:14px 0 10px}
+#refs .refScripts{display:flex;align-items:center;gap:12px;min-width:0;margin-top:12px;font-size:13px;color:#bcbcc3;white-space:nowrap}
+#refs .refScripts select{flex:1;min-width:0;width:0;padding:8px 10px;border:1px solid #3c3d43;border-radius:8px;background:#222327;color:#efeff2;text-overflow:ellipsis;font:inherit}
+#refs .refScripts select:focus-visible{outline:2px solid var(--hot)}
+#refs .refScripts button{color:var(--hot)}
 #refs .refPromptHead h3{font-size:clamp(18px,1.7vw,22px);font-weight:620}
 #refs #refSize{font-size:17px;padding:2px 6px;color:#cccdd5}
 #refs .refPromptText{font-size:var(--ref-text,16px);line-height:1.73;letter-spacing:.12px;color:#f2f2f4}
-#refs .refPromptText p{margin:0;white-space:normal}
+#refs .refPromptText p{margin:0;white-space:pre-wrap}
 #refs .refPromptText p+p{padding-top:18px;margin-top:18px;border-top:1px solid #ffffff14;color:#e5e5ea;letter-spacing:0;line-height:1.6}
 #refs .refRead{margin-top:22px}
 #refs .refRead details{border-top:1px solid #34353a;font-size:15px;line-height:1.75;color:#c9c9d0}
@@ -103,27 +107,57 @@
 #refs .refLinks{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:66%;overflow-x:auto;scrollbar-width:none}
 #refs .refLinks :is(button,a){padding:4px 6px;color:#dddde3;font-size:13px}
 #refs .refLinks #refVersion{width:105px}
-#refs .refSend{display:flex;align-items:stretch;position:relative}
-#refs #copyRefPrompt{padding:8px 14px;border-radius:8px 0 0 8px;font-size:15px;font-weight:600}
-#refs #refMenu,#refs #refNext{position:relative}
-#refs :is(#refMenu,#refNext) summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;border-radius:7px;width:34px;height:32px}
-#refs :is(#refMenu,#refNext) summary::-webkit-details-marker{display:none}
-#refs #refMenu summary{color:#c8c9cf;letter-spacing:2px}
+#refs .refCommands{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:12px 0 8px}
+#refs .refCommands>span,#refs .refCastLabel,#refs .refDraftVersion{font-size:12px;color:#a5a6b0;font-weight:450;white-space:nowrap}
+#refs .refCommands>span{margin-right:6px}
+#refs .refCommands button{font-size:13px;color:#e0e1e6;padding:5px 10px;border-radius:7px;line-height:1.5;background:#222326;border-color:#333539}
+#refs .refCommands button:enabled:hover{color:var(--hot);background:#382a24;border-color:#71503c}
+#refs .refCast{padding:1px 0 12px;border-bottom:1px solid #ffffff12}
+#refs .refIdentity{font-size:13px;color:#bbc0c9;margin:12px 0 0}
+#refs .refIdentityLinks{display:flex;flex-wrap:wrap;gap:8px 18px}
+#refs .refIdentityLinks a{display:flex;align-items:center;gap:7px;color:#f1e2da}
+#refs .refIdentityLinks a:hover{color:var(--hot)}
+#refs .refIdentityLinks img{width:34px;height:46px;object-fit:cover;object-position:center 20%;border-radius:5px}
+#refs .refIdentity summary{cursor:pointer;padding:8px 0 0}
+#refs .refIdentity details div{margin-top:8px;line-height:1.45;overflow-wrap:anywhere;user-select:text}
+#refs #refCastLine,#refs #refCastForm{display:flex;align-items:center;gap:9px;min-height:32px;font-size:14px}
+#refs #refCastLine strong{font-weight:510;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#refs #refCastEdit{font-size:13px;color:var(--hot);padding:4px 5px}
+#refs #refCastInput{width:0;flex:1;min-width:0;padding:7px 10px;font-size:14px}
+#refs #refCastForm{padding:4px 0}
+#refs .refHint{font-size:14px;color:#b9bbc5;line-height:1.7;padding:8px 0 3px}
+#refs .refEarlier{margin-top:15px}
+#refs .refEarlier>summary{cursor:pointer;font-size:14px;color:#c6c7cf}
+#refs .refPromptHead{justify-content:flex-start;gap:9px;flex-wrap:wrap}
+#refs #refSize{margin-left:auto}
+#refs #copyRefPrompt{font-size:13px;gap:6px;padding:5px 8px;background:#232427;border:1px solid #393a40;border-radius:7px;color:#f2f2f4}
+#refs #copyRefPrompt:hover{border-color:#7a5848;color:var(--hot)}
+#refs #copyRefPrompt svg{width:14px;height:14px}
+#refs #refPrimary{font-size:14px;padding:9px 15px;border-radius:8px;gap:7px}
+#refs #refMenu{position:relative}
+#refs #refMenu summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;border-radius:7px;width:34px;height:32px;color:#c8c9cf;letter-spacing:2px}
+#refs #refMenu summary::-webkit-details-marker{display:none}
 #refs #refMenu summary:hover,#refs #refMenu[open] summary{background:#2b2c30}
-#refs #refNext summary{height:100%;color:#1d1411;background:var(--hot);border-radius:0 8px 8px 0;border-left:1px solid #3f201c33}
-#refs #refNext summary:hover{filter:brightness(1.1)}
-#refs #refNext summary:before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
-#refs #refNext summary i{display:none}
-#refs :is(#refMenu,#refNext)>div{position:absolute;z-index:4;right:0;top:calc(100% + 6px);width:max-content;padding:5px;background:#242529;border:1px solid #404147;box-shadow:0 10px 28px #0007;border-radius:10px}
-#refs #refNext>div{bottom:calc(100% + 8px);top:auto}
-#refs :is(#refMenu,#refNext) :is(button,a){font-size:14px;padding:8px 12px;justify-content:flex-start;width:100%}
+#refs #refMenu>div{position:absolute;z-index:4;right:0;top:calc(100% + 6px);width:max-content;padding:5px;background:#242529;border:1px solid #404147;box-shadow:0 10px 28px #0007;border-radius:10px}
+#refs #refMenu :is(button,a){font-size:14px;padding:8px 12px;justify-content:flex-start;width:100%}
+@media(max-width:810px){
+ #refs .refCommands{gap:6px}
+ #refs .refCommands button{padding:5px 8px}
+ #refs .refCommands>span{font-size:11px;margin-right:0}
+}
+@media(max-width:520px){
+ #refs .refCommands>span{flex-basis:100%}
+ #refs .refCommands button{padding:5px 6px;font-size:12px}
+ #refs .refPromptHead{gap:5px}
+ #refs .refPromptHead h3{font-size:16px}
+ #refs #refPrimary{padding:8px 12px}
+}
 @media(max-width:940px){
  #refs:not([hidden]){--rail:66px;--gap:14px;grid-template-columns:var(--rail) minmax(0,39fr) minmax(0,61fr)}
  #refs .refNav .refList{padding-inline:7px}
  #refs .refTitle{padding:14px 0 12px}
  #refs .refLinks :is(button,a){font-size:12px}
  #refs .refActions{padding-block:9px}
- #refs #copyRefPrompt{font-size:14px;padding:8px 10px}
 }
 @media(max-width:720px){
  #refs:not([hidden]){--rail:59px;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(180px,40%) minmax(0,1fr);min-height:574px}
@@ -137,7 +171,6 @@
  #refs .refPromptHead{padding:9px 0}
  #refs .refActionRow{gap:4px}
  #refs #refWrite span{font-size:12px}
- #refs #copyRefPrompt{padding:8px 7px;font-size:13px}
 }
 @media(max-width:420px){
  #refs:not([hidden]){--gap:10px}

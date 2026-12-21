@@ -22,6 +22,7 @@ build/
 *.key
 *.pem
 *.local
+/public/*.local.js
 /data/
 /media/
 /out/

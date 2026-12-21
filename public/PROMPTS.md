@@ -1,37 +1,80 @@
 # Afterglow Studio 一键复制模板
 
-版本 1.1 · 正式版 · 2026-12-21
+版本 1.5 · 正式版 · 2026-12-21
 
-这些是工作台发给 Agent 的制作要求和给 BB 的镜头写作骨架。这里不保存账户凭据、私人素材、模型内部指令或历史剪贴板。每条参考的翻拍原文、每款片尾的动效说明和实际镜头记录另存于本机，路径见下文。
+这些是工作台发给 Agent 的制作要求和给 BB 的镜头写作骨架。这里不保存账户凭据、私人素材、模型内部指令或历史剪贴板。翻拍稿和本机镜头修改保存在 `workspace/data/studio.json`。片尾说明在 `workspace/data/endings.json`。使用 `python3 -B tools/archive_prompts.py` 可在本机保存可回查的副本。
 
-只改一条时，复制后直接改文字再发给 Agent。要更改以后每次的默认要求，让 Agent 修改对应小节的文本块、更新版本号，刷新工作台再试复制。保留小节编号、英文键名和代码围栏。页面只读取下列八个文本块，不执行其中的代码。文件、版本、时间码、意见编号与签收命令由工作台生成，修改模板不会改动历史版本。
+只改一条时，复制后直接改文字再发给 Agent。要更改以后每次的默认要求，让 Agent 修改对应小节的文本块、更新版本号，刷新工作台再试复制。保留小节编号、英文键名和代码围栏。页面只读取下列十二个文本块，不执行其中的代码。文件、版本、时间码、意见编号与签收命令由工作台生成，修改模板不会改动历史版本。
 
-## reference · 模仿参考 → 复制提示词
+## reference · 模仿参考 → 推荐角色
 
-按参考 ID 读取 `workspace/data/studio.json` 里 `references[].match.remakePrompt`。每条中文一整段、英文一整段，空行相隔。复制时给两段各附上对应语言的要求、参考 ID、片源及 `notes` 原文。新参考默认使用 `script`，定稿后由用户单独复制 `approve` 发给 Agent。
+尚未选角时用这条指令。三种指令按当前参考关联片源，同一视频有多份稿件时以选中的稿件为准。正文旁的复制按钮只取当前翻拍原文，不拼接模板、片源或建议。
 
 ```text
-先看原片，再按这份提示词起草脚本。核对选角与现有素材，写清每镜动作、时长和后期处理，并给出中英对照的纯画面镜头词。等我确认脚本后再打开 BB。
+请看完参考片，找出开场、人物关系和关键动作最适合哪类角色。按本工作区获授权的数据源查 Afterglow 数据看板的「内容维度」，结合近 7 天热度和近 3 天增长筛选人选。到角色后台核对角色 ID、人设、关系和角色图，再查可复用的人物原片。给我首选和合适的备选，简述匹配理由、数据时段和人数，查不到的标明未核实。等我选人，先不写稿、不生成。
 
-Watch the reference first and draft a script from this brief. Check casting and available footage. Specify action, timing and post-production for each shot and provide visual-only prompts in Chinese and English. Wait for script approval before opening BB.
+Watch the reference and identify who fits the hook, relationship and key actions. Check the Content tab in Afterglow analytics for popular characters over the past seven days and rising ones over the past three. Verify character IDs, profiles, relationships and portraits in the character dashboard, then check for reusable footage. Give me your top pick and any strong alternatives, with reasons, dates and user counts. Flag unverified data. Wait for my choice before writing or generating anything.
 ```
 
-## script · 新参考 → 复制写脚本提示词
+## script · 模仿参考 → 编写翻拍脚本
+
+已有人选时可以直接使用。审核稿写回所选参考的 `match.remakePrompt`，中文和英文各一段，空行相隔。带时间码的脚本与逐镜提示词另存到对应制作任务。
 
 ```text
-看完这条参考，拆解开场、镜头运动、剪辑节奏、转场、声音和片尾。结合站内数据看板的高热与潜力角色，到角色后台核对人设、关系、开场白和可用角色图。推荐最适合的角色并说明理由，数据不可用时说明缺口。先检查现有人物原片，写一版带时间码的完整脚本和中英对照文案。给出翻拍提示词，中文一整段、英文一整段。缺少的画面逐镜准备给 Bramble（BB）的中英纯画面提示词，明确首帧、动作、镜头与时长。文字、气泡、Logo、声音和片尾留给后期。把草稿放回这条参考，发我审核，确认前不生成。
+请用我指定的人选，核对人设、关系和已有原片。看完参考片，借鉴开场、运镜、切点和转场，写一版带时间码的完整脚本和中英对照文案。把翻拍提示词写成中文一整段、英文一整段，保存回这条参考。写清每镜人物、动作、衔接、时长和可复用素材，把字幕、气泡、Logo、声音和片尾单列为后期要求。按 AGENTS.md 保存当前翻拍稿给我审核。这一步无需给每条参考编写 BB 镜头词，不提交生成。
 
-Watch the entire reference and break down the hook, camera movement, editing rhythm, transitions, sound and ending. Check popular and rising characters in site analytics. Verify their profiles, relationships, opening lines and available portraits in the character dashboard. Recommend the best fit and explain why. Flag any missing data. Review existing footage, then write a timecoded script and bilingual copy. Provide the remake brief as one Chinese paragraph and one matching English paragraph. For each missing shot, prepare a bilingual visual-only prompt for Bramble (BB), specifying the first frame, action, camera and duration. Reserve text, bubbles, logo, audio and the ending for post. Save the draft to this reference for my review and wait for approval before generating.
+Use my chosen cast. Verify their profiles, relationships and available footage. Watch the reference, then adapt its hook, camera movement, cuts and transitions into a timecoded script with Chinese and English copy. Save the remake brief to this reference as one Chinese paragraph and one matching English paragraph. Specify the cast, action, transitions, timing and reusable footage for each shot. Keep titles, bubbles, branding, audio and the ending in the edit plan. Save this brief for review per AGENTS.md. No need to draft every BB take. Do not generate yet.
 ```
 
-## approve · 脚本定稿 → 复制 BB 提交指令
+## prepare · 仅补写 BB 人物原片词
 
-此指令交给同一对话的 Agent。用户发送后才可按已确认的脚本和授权操作，复制本身不触发提交。
+翻拍稿已经确定，缺少可审核的镜头词。不要改变定稿，更不能直接提交生成。
 
 ```text
-我确认这条参考在本次对话中最后定稿的脚本。请核对定稿版本、首帧和已有原片，按本次授权范围直接打开 Bramble（BB），只提交缺少镜头的最终英文纯画面提示词和对应首帧，检查任务记录避免重复生成。不要提交整段脚本或后期要求。生成后下载原片、验收并剪辑配乐，放回工作台给我审。若无法确认版本、登录或额度，请先告诉我。
+请保留已定翻拍稿，按当前角色和现有原片核对缺镜。只给缺镜写 BB 的中英对照纯画面词，每镜各一段，写明首尾帧设想、时长、动作、景别与运镜。按 AGENTS.md 写回对应任务和参考，返回原片词审核链接。这一步只写稿，不生成图片或视频。
 
-I approve the final script for this reference in this conversation. Verify the approved version, first frames and existing footage. Within the agreed scope, open Bramble (BB) directly and submit only the final English visual prompts and matching first frames for missing shots. Check existing jobs to avoid duplicates. Keep the full script and post-production notes out of BB. Download and check the footage, edit and score the video, then return it to the workbench for review. Flag an unclear version, login or budget before submitting.
+Keep the approved brief unchanged. Check the cast and available footage, then write one visual-only Chinese paragraph and one matching English paragraph per missing take. Specify opening and closing poses, duration, action, framing and camera movement. Save the shot prompts to the matching task and bind them to this reference per AGENTS.md. Return a review link. Do not generate footage.
+```
+
+## produce · 翻拍定稿 → 复制整片制作指令
+
+只为收到制作指令的作品工作。BB 画面词允许留空。下方的首尾帧和分窗规则由页面自动附上。
+
+```text
+按下方定稿完成这一条广告。读 AGENTS.md，运行 production_task.py handoff 核对本版人选、脚本、片源和可复用镜头。够用就直接剪。只给缺镜准备 BB 纯画面词，优先用同版手改英文，其次用绑定任务里的词，缺的按稿补写并归档。需要生成时，先按下方规则完成首尾帧审核。确认后跟进 BB 任务至完成，下载原件、验收、登记人物原片。按稿剪辑并加上字幕、气泡、Logo、声音与片尾，质检后作为新版放回成片审阅，发我直达链接。遇到版本、登录或额度问题及时告诉我。
+
+Produce this ad from the approved brief. Read AGENTS.md and use production_task.py handoff to check the cast, source, revision and reusable takes. Edit directly if covered. Only fill missing takes, prioritizing edited English prompts, matching task prompts, then new visual prompts derived from the brief. Archive the prompts. Follow the frame approval rules below before video generation. After approval, track BB jobs to completion, download and verify originals, register the footage, edit and add captions, chat, branding, audio and ending in post. Check the result and return a new review link. Flag any version, login or budget issue.
+```
+
+## approve · 人物原片 → 只生成原片
+
+只覆盖已选镜头。不会自动启动 BB。「复制英文」永远只取本镜英文原文。
+
+```text
+请打开 Bramble（BB），只处理下列人物原片。先按下方规则生成首尾帧送我确认。获准生成视频后，逐镜使用 BB_PROMPT 标签之间的英文原文，不要提交标签、路径或说明。等待完成，下载并检查原片，登记到「人物原片」并发我链接。先不剪辑。
+
+Open Bramble (BB) for the listed raw takes only. Generate the frame pairs for my review first. Once approved for video, submit only the exact English between each pair of BB_PROMPT tags, without tags, file paths or instructions. Wait for completion, download, verify and register the clean footage, then return the review links. Stop before editing.
+```
+
+## frameReview · 每次新拍、补拍和重跑
+
+作为交接要求附加到制作与改稿指令。请勿把这段直接粘给视频模型。
+
+```text
+需要生成多条视频或多个独立镜头时，先列出分工，问作者「单窗口依次做，还是分窗口并行？」同时给出每个窗口可独立复制的完整提示词，写清片名、版本、镜号、人物、场景、首尾动作、规格、依赖和独立输出位置。等答复后再分窗。同一镜头只分配一次，相接镜头先锁定共享帧。
+每次在 BB 新拍、补拍或重跑前，先为每镜生成首帧和尾帧两张静图，按镜号与版本并排展示，等作者明确确认这对图后才能生成对应视频。改图或重跑要重新确认。确认脚本、允许用积分或同意分窗都不能代替确认图片。仅复用已有视频时跳过。模型不支持双帧时先说明并等决定。核对已有任务、授权和参数，不重复提交，不充值。
+
+For multiple videos or independent takes, first ask the author to choose sequential or parallel windows. Include one standalone prompt per window with title, version, shot ID, cast, scene, opening and ending poses, specs, dependencies and unique output. Await the choice. Assign each take once and lock shared transition frames first. Before every new take or retry, generate two stills per shot in BB and show the first and last frames side by side with their shot ID and version. Wait for explicit approval of that pair before rendering the corresponding video. Repeat after changes or retries. Script, budget and window approvals do not count as frame approval. Skip this for reused clips. If dual-frame input is unsupported, ask before changing approach. Check jobs and authorization. No duplicates or top-ups.
+```
+
+## parallel · 单独窗口的任务
+
+一窗一份，只能分配本窗口的镜号。任务之间不互写素材、记录或成片。
+
+```text
+仅在作者选择分窗后执行。只处理本窗口镜头。先对照角色图和衔接要求，在 BB 生成首帧和尾帧静图，带版本和镜号并排交回主窗口。等作者明确确认本镜这对图，才用两图和下方英文原文生成无字无声原片。重跑或改图需重新确认。依赖其他镜头时先等共用帧，双帧不受支持时报告主窗口。核对授权和任务号，不重复提交、不充值。仅写入本窗口独立目录，交回两帧、原片、任务号和实耗。主窗口统一登记、剪辑。
+
+Run only after the author chooses parallel windows. Handle this take alone. Match the cast and continuity. Generate first and last stills in BB, label the pair by version and shot ID and show it side by side to the lead. Wait for the author's explicit approval of this pair, then use both images and only the English visual prompt to make a silent clean take. Get fresh approval for any change or retry. Wait for a shared frame if dependent. Report unsupported dual-frame input. Check budget and job IDs, never duplicate or recharge. Return both frames, original footage, job ID and cost in this window's own folder. The lead handles registration and editing.
 ```
 
 ## bb · Agent 为 BB 准备单个镜头
@@ -39,9 +82,9 @@ I approve the final script for this reference in this conversation. Verify the a
 只在确需生成且已获授权时，由 Agent 按分镜填写方括号，删去不适用的要求，逐镜只提交英文纯画面段，中文供审核。此段供 Agent 读取，不会原样附加到一键复制的文案。动作写到具体秒数，优先使用任务已定规格。实际提交原文与版本记录见 AGENTS.md。
 
 ```text
-以[已确认首帧]为精确第一帧，保持[人物、面部特征、服装、手和道具]一致。在[场地、光线与构图]中，用[景别与运镜]原速连续拍摄[时长]秒，画幅与分辨率为[规格]。[时间段与具体动作]接[下一拍]，最后停在[衔接姿势]。保留自然呼吸、眼神和肢体连续性，避免换脸、无动机硬切和假雨滴。画面不含文字、字幕、气泡、界面、标志或尾卡，全程无声。
+从[已确认首帧]连续过渡到[已确认尾帧]，保持[人物、面部特征、服装、手和道具]一致。在[场地、光线与构图]中，用[景别与运镜]原速连续拍摄[时长]秒，画幅与分辨率为[规格]。[时间段与具体动作]接[下一拍]，最后停在[衔接姿势]。保留自然呼吸、眼神和肢体连续性，避免换脸、无动机硬切和假雨滴。画面不含文字、字幕、气泡、界面、标志或尾卡，全程无声。
 
-Use [approved first frame] as the exact first frame and keep [character, features, wardrobe, hands and props] consistent. In [setting, light and composition], film a continuous [duration]-second take at real-time speed in [aspect ratio and resolution] using [framing and camera movement]. Follow [time range and action] with [next beat], ending in [transition pose]. Preserve natural breathing, eye focus and anatomical continuity. Avoid identity drift, unmotivated cuts and artificial rain. No text, captions, bubbles, interface, logos, end card or audio.
+Move continuously from [approved first frame] to [approved last frame] and keep [character, features, wardrobe, hands and props] consistent. In [setting, light and composition], film a continuous [duration]-second take at real-time speed in [aspect ratio and resolution] using [framing and camera movement]. Follow [time range and action] with [next beat], ending in [transition pose]. Preserve natural breathing, eye focus and anatomical continuity. Avoid identity drift, unmotivated cuts and artificial rain. No text, captions, bubbles, interface, logos, end card or audio.
 ```
 
 ## raw · 人物原片 → 复制改稿

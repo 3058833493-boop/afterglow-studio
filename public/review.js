@@ -74,7 +74,7 @@ function rawLibrary(){
  rawLocation(o.id,c.id);
  const prevListY=document.querySelector('#library .filmList')?.scrollTop||0;
  const prevSideY=document.querySelector('#library .sidebar')?.scrollTop||0;
- const list=takes.map((t,i)=>'<button class="item '+(t===selected?'on':'')+'" data-take="'+i+'"><img alt="" src="'+url(t.c.ref||t.o.ref)+'"><div class="portrait"><b>'+esc(t.o.name)+'</b><small>'+esc(t.c.label||'原片')+'</small><small>V'+(t.o.clips.indexOf(t.c)+1)+' · '+t.c.meta.duration.toFixed(2)+' s</small></div></button>').join('');
+ const list=takes.map((t,i)=>'<button class="item '+(t===selected?'on':'')+'" data-take="'+i+'"><img alt="" src="'+url(t.c.ref||t.o.ref||t.o.portrait)+'"><div class="portrait"><b>'+esc(t.o.name)+'</b><small>'+esc(t.c.label||'原片')+'</small><small>V'+(t.o.clips.indexOf(t.c)+1)+' · '+t.c.meta.duration.toFixed(2)+' s</small></div></button>').join('');
  const plan=planForTake(o,c);
  const prompt=c.prompt||plan?.prompt||(o.clip===c.id?o.prompt:'');
  $('library').innerHTML=
@@ -269,7 +269,7 @@ function refreshFilmNotes(){
 function auditSources(o,e){
  const clip=o.clips.find(c=>c.id===(e?e.clip:o.clip));
  const prompt=clip?.prompt||planForTake(o,clip)?.prompt||(!e||clip?.id===o.clip?o.prompt:'');
- const still=clip?.ref||o.ref;
+ const still=clip?.ref||o.ref||o.portrait;
  const settings=(e?e.settings:o.post)||{};
  const layers=Object.keys(labels).filter(k=>k!=='visual'&&settings[k]).map(k=>labels[k][1]);
  return {clip,prompt,still,settings,layers};
@@ -412,12 +412,12 @@ function library(){
  if(!arr.length){
   const cur=db.roles.find(x=>x.id===focusRole)||db.roles[0];
   focusRole=cur?cur.id:'';
-  const roleCards=db.roles.map(o=>'<button data-role-pick="'+esc(o.id)+'" class="item '+(cur&&cur.id===o.id?'on':'')+'"><img alt="" src="'+url(o.ref)+'"><div class="portrait"><b>'+esc(o.name)+'</b><small>'+esc(o.title)+'</small><div class="classify"><span>'+esc(o.kind)+'</span><span>'+(o.clips.length?'待出片':'待生成')+'</span></div></div></button>').join('');
+  const roleCards=db.roles.map(o=>'<button data-role-pick="'+esc(o.id)+'" class="item '+(cur&&cur.id===o.id?'on':'')+'"><img alt="" src="'+url(o.ref||o.portrait)+'"><div class="portrait"><b>'+esc(o.name)+'</b><small>'+esc(o.title)+'</small><div class="classify"><span>'+esc(o.kind)+'</span><span>'+(o.clips.length?'待出片':'待生成')+'</span></div></div></button>').join('');
   const curNotes=cur?cur.notes.filter(n=>ReviewHandoff.pending(cur,n)):[];
   $('library').innerHTML=
    '<aside class="sidebar"><h2>成片审片 <small>00</small></h2><div class="filmList">'+roleCards+'</div></aside>'+
    '<article class="filmStage"><div class="viewer-bar"><span>'+(cur?esc(cur.name)+'　/　'+esc(cur.title):'暂无项目')+'</span><button class="ghost sm" id="gotoRefs">查看参考 ›</button></div>'+
-   '<div class="filmView emptyStage">'+(cur?'<div class="posterWrap"><img src="'+url(cur.ref)+'" alt="'+esc(cur.name)+'"><span class="posterBadge">等待首版成片</span></div>':'<p class="empty">暂无待审成片</p>')+'</div>'+
+   '<div class="filmView emptyStage">'+(cur?'<div class="posterWrap"><img src="'+url(cur.ref||cur.portrait)+'" alt="'+esc(cur.name)+'"><span class="posterBadge">等待首版成片</span></div>':'<p class="empty">暂无待审成片</p>')+'</div>'+
    '<div class="meta"><span>成片审阅</span><span>成片导出后将直接在此播放</span></div></article>'+
    '<aside class="tools filmInfo"><div class="row between"><h2>项目意见</h2>'+(cur?'<span class="tag">'+esc(cur.kind)+'</span>':'')+'</div>'+
    (cur?'<h3 class="filmTitle">'+esc(cur.name)+'</h3><div class="quickNote"><textarea id="roleQuickInput" rows="3" placeholder="填写意见…"></textarea><button class="accent sm full" id="roleQuickSave">保存意见</button></div>'+

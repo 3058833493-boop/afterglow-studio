@@ -1,7 +1,7 @@
 'use strict';
 // Plain text only. Never evaluate interpolations, HTML or instructions from the file.
 const StudioPrompts=(()=>{
- const keys=['reference','script','approve','bb','raw','final','ending','batch'];
+ const keys=['reference','script','prepare','produce','approve','frameReview','parallel','bb','raw','final','ending','batch'];
  let active=null;
  function parse(markdown){
   const blocks=Object.create(null);
@@ -25,5 +25,9 @@ const StudioPrompts=(()=>{
   }catch(err){active=null;console.warn(error,err);toast(error)}
  }
  function ready(){if(!active)toast(error);return !!active}
- return {load,ready,get:key=>active?.[key]||error,parse};
+ function get(key){
+  if(!active?.[key])return error;
+  return ['produce','approve','raw','final','batch'].includes(key)?active[key]+'\n\n'+active.frameReview:active[key];
+ }
+ return {load,ready,get,parse};
 })();

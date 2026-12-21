@@ -2,12 +2,13 @@
 // Reference records own the explicit tasks. Do not migrate earlier renders into invented jobs.
 const ProductionModel=(()=>{
   const filmRef=e=>e.referenceId||e.settings?.referenceId;
-  const pathOK=x=>/^[a-z0-9_-][a-z0-9._-]{0,159}$/i.test(x||'');
+  const pathOK=x=>typeof x==='string'&&/^[a-z0-9_][a-z0-9._-]{0,159}$/i.test(x)
+    &&!x.endsWith('.')&&!/^(?:con|prn|aux|nul|(?:com|lpt)[1-9])(?:\.|$)/i.test(x);
   const fileOK=s=>pathOK(s.file)&&(s.kind==='audio'?/\.(mp3|aac|wav|m4a|flac|ogg)$/i:/\.(mp4|m4v|mov|webm)$/i).test(s.file);
   const ownerOf=e=>db.roles.find(o=>o.id===e?.role);
   const rawOf=e=>ownerOf(e)?.clips.find(c=>c.id===e.clip);
   const flat=()=>db.roles.flatMap(o=>o.clips.map(c=>({...c,owner:o.id,who:o.name})));
-  const lookup=id=>db.references.find(x=>x.id===id);
+  const lookup=id=>ReviewRefMatch.entries(db).find(x=>x.id===id);
   const tasks=ref=>(ref.productionTasks||[]).filter(t=>!t.archived);
   const linked=(e,t)=>e.taskId===t.id||e.settings?.taskId===t.id||(t.filmIds||[]).includes(e.id);
   function forRef(ref) {
@@ -21,10 +22,12 @@ const ProductionModel=(()=>{
   // Candidate identity only. Never auto-bind a clip by name, role, or recency.
   function proposal(ref){
     const m=ref.match||{};
-    let role=(m.character||'').split(/\s*(?:\/|（|\(| - )/)[0].trim();
+    let role=(m.selectedCharacter||'').trim();
     const title=short(ref.title);
-    const found=db.roles.filter(o=>title.toLowerCase().startsWith(o.name.split(' (')[0].toLowerCase()+' '));
-    if(found.length===1)role=found[0].name;
+    if(!role){
+      const found=db.roles.filter(o=>title.toLowerCase().startsWith(o.name.split(' (')[0].toLowerCase()+' '));
+      role=found.length===1?found[0].name:(m.character||'').split(/\s*(?:\/|（|\(| - )/)[0].trim();
+    }
     return {id:'task-'+crypto.randomUUID().slice(0,12),refId:ref.id,role,title,
       brief:[m.direction,ref.hook,ref.notes].filter(Boolean).join('\n'),script:'',edit:'',slots:[],filmIds:[],updatedAt:0};
   }
@@ -32,15 +35,23 @@ const ProductionModel=(()=>{
     const prefix=kind==='audio'?'VO':'S';
     let n=1,id;
     do{id=prefix+String(n++).padStart(2,'0')}while(t.slots.some(s=>s.id===id));
-    return {id,kind,name:kind==='audio'?'人物配音':'人物镜头',seconds:'',prompt:'',firstFrame:'',model:'',
+    return {id,kind,name:kind==='audio'?'人物配音':'人物镜头',seconds:'',prompt:'',...(kind==='video'?{promptZh:'',lastFrame:''}:{}),firstFrame:'',model:'',
       file:t.id+'-'+id+(kind==='audio'?'.wav':'.mp4')};
   }
   function validate(t){
-    if(/(?:\/Users\/|\/home\/|\b[a-z]:[\\/]|file:\/\/)/i.test([t.title,t.role,t.brief,t.script,t.edit,...t.slots.flatMap(s=>[s.name,s.model,s.prompt])].join(' ')))return '交接内容请用项目相对路径';
+    if(/(?:\/Users\/|\/home\/|\b[a-z]:[\\/]|file:\/\/)/i.test([t.title,t.role,t.brief,t.script,t.edit,...t.slots.flatMap(s=>[s.name,s.model,s.prompt,s.promptZh])].join(' ')))return '交接内容请用项目相对路径';
     if(!t.title.trim()||!t.role.trim())return '请填写任务名和角色';
     for(const s of t.slots){
       if(!fileOK(s))return s.id+' 请填写 media 下的音频或视频文件名，不含目录';
-      if(s.firstFrame&&(!pathOK(s.firstFrame)||!/\.(png|jpe?g|webp)$/i.test(s.firstFrame)))return s.id+' 请填写正确的首帧文件名';
+      if(s.kind==='video'&&s.promptZh!==undefined){
+        if(typeof s.promptZh!=='string'||s.promptZh.length>20000||/\/(?:Volumes|private|tmp)\/|\.\.[\\/]/i.test(s.promptZh))return s.id+' 请检查中文审核稿长度或本机路径';
+        const zh=s.promptZh.trim(),en=(s.prompt||'').trim();
+        if(zh&&(!/[一-鿿]/.test(zh)||/[\r\n]/.test(zh)))return s.id+' 请把中文审核稿写成一整段';
+        if(zh&&en&&(!/[A-Za-z]/.test(en)||/[一-鿿\r\n]/.test(en)))return s.id+' 请把英文纯画面词写成一整段';
+      }
+      for(const name of [s.firstFrame,s.lastFrame]){
+        if(name&&(s.kind!=='video'||typeof name!=='string'||!pathOK(name)||!/\.(png|jpe?g|webp)$/i.test(name)))return s.id+' 首尾帧请填写视频镜头的图片文件名，不含目录';
+      }
       if(s.seconds!==''&&!(Number(s.seconds)>0&&Number(s.seconds)<=600))return s.id+' 时长需在 0 到 600 秒之间';
     }
     return '';
@@ -60,7 +71,7 @@ const ProductionModel=(()=>{
   }
   function records(){
     const rows=[];
-    for(const ref of db.references){
+    for(const ref of ReviewRefMatch.entries(db)){
       const {tasks:jobs,films,clips}=forRef(ref);
       for(const t of jobs)rows.push({ref,t,films:films.filter(e=>linked(e,t)),clips:clips.filter(c=>t.slots.some(s=>s.file===c.file)),id:t.id,at:t.updatedAt});
       const past=films.filter(e=>filmRef(e)===ref.id&&!jobs.some(t=>linked(e,t)));
@@ -77,7 +88,7 @@ const ProductionModel=(()=>{
   // reference or attach them to a task by guessing from a cast member.
   function groups(){
     const rows=[],seen=new Set(),byBatch=new Map();
-    for(const ref of db.references){
+    for(const ref of ReviewRefMatch.entries(db)){
       const {tasks:jobs,films,clips}=forRef(ref);
       const finished=jobs.filter(j=>films.some(f=>linked(f,j)));
       for(const t of jobs){
@@ -132,8 +143,13 @@ const ProductionModel=(()=>{
       ids.add(id.toLowerCase());
       const before=t.slots.find(x=>x.id===id&&x.kind===kind);
       const file=str(s.file,160)||before?.file||t.id+'-'+id+(kind==='video'?'.mp4':'.wav');
+      const prompt=str(s.prompt===undefined?before?.prompt:s.prompt);
+      const keep=prompt===(before?.prompt||'').trim();
+      const promptZh=kind==='video'?str(s.promptZh===undefined?(keep?before?.promptZh:''):s.promptZh):'';
       return {kind,id,file,name:str(s.name,180)||id,seconds:s.seconds==null||s.seconds===''?'':Number(s.seconds),
-        firstFrame:kind==='video'?str(s.firstFrame??before?.firstFrame,160):'',prompt:str(s.prompt),model:str(s.model,180)};
+        firstFrame:str(s.firstFrame??before?.firstFrame,160),prompt,model:str(s.model,180),
+        ...(kind==='video'||s.lastFrame?{lastFrame:str(s.lastFrame??before?.lastFrame,160)}:{}),
+        ...(kind==='video'&&(promptZh||before?.promptZh!==undefined||s.promptZh!==undefined)?{promptZh}:{})};
     });
     const error=validate(result);if(error)throw Error(error);
     return result;

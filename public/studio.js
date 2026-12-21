@@ -35,7 +35,7 @@ function flush(){
  return queue;
 }
 window.addEventListener('beforeunload',e=>{if(saving||$('saved').textContent.includes('保存中')){e.preventDefault();e.returnValue=''}});
-async function copyText(str){try{await navigator.clipboard.writeText(str);toast('已复制到剪贴板')}catch{modal('选中后复制','<textarea rows="10" id="fallback">'+esc(str)+'</textarea>');$('fallback').select()}}
+async function copyText(str,notice='已复制到剪贴板'){try{await navigator.clipboard.writeText(str);toast(notice)}catch{modal('选中后复制','<textarea rows="10" id="fallback">'+esc(str)+'</textarea>');$('fallback').select()}}
 async function copyLocalFile(folder,file,exportId){
  try{
   const res=await post('copyfile',{folder,file,exportId});
@@ -61,6 +61,7 @@ function switchTab(next,followFilm=true){
  document.body.dataset.tab=next;
  const page=new URL(location.href);
  for(const key of ['endings','tasks','step','ref','final','raw','clip'])page.searchParams.delete(key);
+ if(tab!=='refs')page.searchParams.delete('bb');
  if(tab==='library'&&focusFinal)page.searchParams.set('final',focusFinal);
  if(page.href!==location.href)history.replaceState(history.state,'',page);
  all('#library video,#refs video').forEach(v=>v.pause());
@@ -93,7 +94,7 @@ async function init(){
   if(ending===target)Endings.openShelf?.();
   return;
  }
- if(params.has('ref')){focusReference(params.get('ref'));return switchTab('refs',false)}
+ if(params.has('ref')){if(params.get('ref'))focusReference(params.get('ref'));return switchTab('refs',false)}
  if(params.has('raw')){
   focusRawRole=params.get('raw');
   focusRawId=params.get('clip')||'';

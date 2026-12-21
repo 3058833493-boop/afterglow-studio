@@ -6,7 +6,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from production_task import STORE, WORKSPACE, checked, validate_filename
+from production_task import STORE, WORKSPACE, checked, validate_filename, reference_entries
 from review_receipt import LEDGER, token_for
 
 
@@ -64,10 +64,10 @@ def check(decode=False):
 
     roles = index(state["roles"], "项目")
     exports = index(state["exports"], "成片")
-    references = index(state.get("references", []), "参考")
+    references = index(list(reference_entries(state)), "参考")
     clips = {}
     for role_id, role in roles.items():
-        asset(role.get("ref"))
+        asset(role.get("ref") or role.get("portrait"))
         asset(role.get("refAd"))
         layers(role.get("post") or {})
         for history in role.get("history", []):
@@ -133,8 +133,16 @@ def check(decode=False):
                                     0 <= end[0] < end[1] <= meta["duration"] + .001):
             issues.append("片尾时间范围无效 " + name)
     for ref in references.values():
-        asset(ref.get("video"), meta=ref.get("meta"))
+        meta = ref.get("meta") or {}
+        # Locally imported references start with browser metadata, without an FPS/frames probe.
+        asset(ref.get("video"), meta=meta if {"w", "h", "fps", "duration", "frames"} <= meta.keys() else None)
+        for image in (ref.get("match") or {}).get("referenceImages", []):
+            asset(image.get("file"))
         for task in ref.get("productionTasks", []):
+            for slot in task.get("slots", []):
+                if slot.get("kind") == "video":
+                    asset(slot.get("firstFrame"))
+                    asset(slot.get("lastFrame"))
             if task.get("refId") != ref["id"] or any(fid not in exports for fid in task.get("filmIds", [])):
                 issues.append("任务关联异常 " + task["id"])
 
