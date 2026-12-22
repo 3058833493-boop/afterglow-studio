@@ -67,6 +67,7 @@ python3 -B studio.py --open
 | 入口 | 可以做什么 |
 | --- | --- |
 | 成片审阅 | 按文件夹或片名筛选。「有效」为当前范围内的「待审」加「保留」，弃用项单独查。按 M 定位写意见 |
+| 列表快捷操作 | 悬停成片，点 ✓ 保留或 × 弃用。再次点已选标记可恢复待审。右键可重命名或移动到文件夹，也可以直接拖动。触屏点「…」打开菜单。 |
 | 导出成片 | 单条点右下「导出成片」，旁边的「更多文件操作」里可「复制文件」 |
 | 批量导出 | 「打包保留成片」包含全库保留项，不受当前搜索或文件夹限制。只要部分时选「多选导出」，勾选后点「导出已选」。全库归档含弃用，收在「更多打包方式」 |
 | 对比参考片 | 点击或按 C 并排播放本版成片与实际对标广告，只听成片音频。长按 C 暂看，Esc 退出。无明确关联时按钮置灰，可请 Agent 核实片源后绑定。查拍摄原片用「本版原片」 |
@@ -100,4 +101,4 @@ python3 -B check_project.py
 python3 -B check_project.py --video
 ```
 
-测试用临时目录。后两条读取当前工作区，逐帧检查需要 FFmpeg。首次使用前可只执行 `studio.py --check`。 若已安装 Node.js，可另运行 `node tests/test_reference_flow.js`、`node tests/test_comparison.js`、`node tests/test_raw_review.js`、`node tests/test_frame_review.js` 和 `node tests/test_ending_notes.js` 检查参考流程、对比、原片、首尾帧和片尾意见。
+测试用临时目录。后两条读取当前工作区，逐帧检查需要 FFmpeg。首次使用前可只执行 `studio.py --check`。 若已安装 Node.js，可另运行 `node tests/test_reference_flow.js`、`node tests/test_comparison.js`、`node tests/test_rail_actions.js`、`node tests/test_raw_review.js`、`node tests/test_frame_review.js` 和 `node tests/test_ending_notes.js` 检查参考流程、对比、列表快捷操作、原片、首尾帧和片尾意见。

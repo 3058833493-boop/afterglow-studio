@@ -26,7 +26,7 @@
 
 成片自定义名称按成片 ID 存在 `reviewFolders.titles`，旧版可能保存在角色的 `reviewFolders` 中。审片、单独导出、复制文件与 ZIP 内的交付名跟随此名称。沿用原始 `exports[].id` 和 `file` 定位、查重和交接。勿因改名重写物理路径。命名时将易读短片名和角色分开，推荐 `角色 · V2 短片名`，列表会突出短片名。
 
-浏览器标签按「正式版 · Afterglow Studio · 当前页面」区分实例，先核对左上角「正式版」。「成片审阅」的「有效」等于当前筛选范围内的待审与保留之和，弃用单列。单条用「导出成片」，「复制文件」在旁边的「更多文件操作」内。左栏「批量导出 → 打包保留成片」取全库保留项，不随文件夹和搜索变化。仅需指定文件时用「多选导出 → 导出已选」。需含弃用时用「更多打包方式 → 全库归档（含弃用）」。
+浏览器标签按「正式版 · Afterglow Studio · 当前页面」区分实例，先核对左上角「正式版」。「成片审阅」的「有效」等于当前筛选范围内的待审与保留之和，弃用单列。列表的保留和弃用只作用于所在行，再次点选恢复待审。右键菜单可重命名和移动，支持拖拽到文件夹。单条用「导出成片」，「复制文件」在旁边的「更多文件操作」内。左栏「批量导出 → 打包保留成片」取全库保留项，不随文件夹和搜索变化。仅需指定文件时用「多选导出 → 导出已选」。需含弃用时用「更多打包方式 → 全库归档（含弃用）」。
 
 ### 任务跟踪与汇报
 
@@ -203,4 +203,4 @@ python3 -B production_task.py export TASK_ID NEW_HANDOFF_NAME
 
 本机片尾库用 JSON 对象保存，顶层 `version` 为 1，`items` 为样片数组。每条用唯一的 `id`，填写 `name`、`label`、`category`、`spec`、秒数 `duration`、视频文件名 `file`、封面文件名 `poster`。仅填文件名，先验证文件再更新索引。按布局、动作和交互合并同款，每种形式保留一条代表。只更换角色、台词、字体或按钮颜色时沿用同一款名 `name`，不重复入库。先核对旧意见引用并留好可恢复的备份，再移出重复样片，保留完整成片。右栏按索引顺序平铺全部原生片尾，忽略分组字段。缩略图、悬停和放大预览都使用同一条片尾的媒体，不加入示例成片或合成模板。迁移时只截取片尾，保留每个来源的对应关系。维护本机片尾库时仅修改当前工作区。不要把工作区索引或临时接口字段复制到发行示例中。
 
-更改后运行 `python3 -B -m unittest discover -s tests`，确认没有跳过需要的测试。测试只用临时目录。另用 Node.js 执行 `tests/test_reference_flow.js`、`tests/test_comparison.js`、`tests/test_raw_review.js`、`tests/test_frame_review.js` 和 `tests/test_ending_notes.js` 检查交接、对比、原片、首尾帧和片尾意见。分发前检查跟踪文件与样例来源，在 Git 仓库内运行 `python3 -B tools/check_release.py` 核对暂存区范围和示例校验值。只分发已核对的程序和 `examples/` 内的指定样片。排除本机工作区、账号、内部链接、真实任务及审阅历史。禁止把工作区的成片打包当作软件发行包。
+更改后运行 `python3 -B -m unittest discover -s tests`，确认没有跳过需要的测试。测试只用临时目录。另用 Node.js 执行 `tests/test_reference_flow.js`、`tests/test_comparison.js`、`tests/test_rail_actions.js`、`tests/test_raw_review.js`、`tests/test_frame_review.js` 和 `tests/test_ending_notes.js` 检查交接、对比、列表快捷操作、原片、首尾帧和片尾意见。分发前检查跟踪文件与样例来源，在 Git 仓库内运行 `python3 -B tools/check_release.py` 核对暂存区范围和示例校验值。只分发已核对的程序和 `examples/` 内的指定样片。排除本机工作区、账号、内部链接、真实任务及审阅历史。禁止把工作区的成片打包当作软件发行包。

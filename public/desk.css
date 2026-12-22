@@ -94,12 +94,25 @@ body[data-tab=library] #library:not([hidden]):has(.deskStage){
 .takeBase small{font-size:10px}
 .takeBase .gold{color:#e8bf7c}
 .takeBase{padding-right:1px;height:18px}
-.takeActions{position:absolute;right:5px;bottom:8px;display:flex;align-items:center;gap:1px;opacity:0;pointer-events:none}
-.takeActions button{width:26px;height:26px;border:0;padding:0;color:#bcbec7;border-radius:5px}
-.takeActions button:hover{color:#fff;background:#ffffff12}
-.takeActions svg{width:15px;height:15px}
+.takeActions{position:absolute;right:6px;bottom:7px;display:flex;gap:3px;opacity:0;pointer-events:none}
+.takeActions button,.takeMore{width:26px;height:26px;border:0;padding:0;border-radius:6px}
+.takeActions svg{width:16px;height:16px}
+#library .takeActions svg{stroke-width:2}
+.takeKeep{--ink:129 219 184}
+.takeDrop{--ink:244 151 162}
+.takeActions button{color:rgb(var(--ink));background:rgb(var(--ink) / .08)}
+.takeActions button[aria-pressed=true]{background:rgb(var(--ink) / .17);box-shadow:inset 0 0 0 1px rgb(var(--ink) / .28)}
+.takeActions button:is(:hover,:focus-visible){background:rgb(var(--ink) / .27);color:rgb(var(--ink))}
 .takeWrap:is(:hover,:focus-within) .takeActions{opacity:1;pointer-events:auto}
-.takeWrap:is(:hover,:focus-within):has(.takeActions) .takeBase{padding-right:54px}
+.takeWrap:is(:hover,:focus-within):has(.takeActions) .takeBase{padding-right:56px}
+.takeMore{display:none}
+.takeWrap.menuOpen .takeRow{outline:1px solid #ffbb9066;outline-offset:-1px}
+#takeMenu{position:fixed;z-index:1100;width:min(188px,calc(100vw - 12px));padding:5px;color:#e7e7eb;background:#24252a;border:1px solid #424349;border-radius:11px;box-shadow:0 12px 32px #0007,0 2px 6px #0003}
+#takeMenu button{width:100%;height:35px;gap:10px;border:0;border-radius:6px;padding:0 10px;justify-content:flex-start;color:inherit;font-size:13px}
+#takeMenu button:is(:hover,:focus-visible){color:#fff;background:#ffffff10;outline-offset:-2px}
+#takeMenu i{color:#b6b8c1}
+#takeMenu svg{width:16px;height:16px}
+#takeMenu kbd{margin-left:auto;font:12px system-ui;color:#a9abb4}
 .takeWrap:has(.markSelected) .takeBase{padding-right:21px}
 .deskBadge{display:inline-flex;align-items:center;gap:6px;color:#b3b4bf;font-size:11px;flex-shrink:0}
 .deskBadge:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
@@ -197,7 +210,10 @@ body[data-tab=library] #library:not([hidden]):has(.deskStage){
 .moveTargets i:nth-child(3){margin-left:auto}
 @media(hover:none),(pointer:coarse){
  .folderOps,.takeActions{opacity:1;pointer-events:auto}
- .takeWrap:has(.takeActions) .takeBase{padding-right:66px}
+ .takeWrap:has(.takeActions) .takeBase{padding-right:65px}
+ .takeWrap:has(.takeActions) .takeName{padding-right:30px}
+ .takeMore{display:flex;position:absolute;right:8px;top:2px;color:#bebfc5}
+ .takeMore svg{stroke-width:3.5}
  .folderRow:has(.folderOps) .folderPick small{display:none}
  .folderOps button,.nameEntry button,.takeActions button{width:32px;height:32px}
  .takeActions{bottom:4px}

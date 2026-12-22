@@ -62,6 +62,7 @@ const ReviewDesk=(()=>{
     if(name==='list'&&!hide)revealActive();
   }
   function leave(){
+    ReviewFolders.closeMenu();
     cleanup();cleanup=()=>{};
     clearTimeout(hoverTimer);
     all('#library .deskHover').forEach(v=>{v.pause();v.remove()});
@@ -162,6 +163,7 @@ const ReviewDesk=(()=>{
     return filmFilter==='all'?e.decision!=='drop':(e.decision||'wait')===filmFilter;
   }
   function fillList(scrollToActive=false){
+    ReviewFolders.closeMenu();
     const page=new URL(location.href);
     if(query===orderQuery)page.searchParams.set('filter','orders');
     else if(page.searchParams.get('filter')==='orders')page.searchParams.delete('filter');
@@ -194,12 +196,12 @@ const ReviewDesk=(()=>{
     ReviewFolders.render(visible,sequence,changeList);
     all('#takeList img').forEach(i=>{i.onerror=()=>{i.onerror=null;i.src=i.dataset.fallback}});
     all('#takeList [data-review-id]').forEach((b,i)=>{
-      ReviewFolders.bindCard(b,sequence[i],()=>{setPane('');select(sequence[i])});
+      ReviewFolders.bindCard(b,sequence[i],()=>{setPane('');select(sequence[i])},decide);
       b.onpointerenter=ev=>{
         if(ReviewFolders.selecting||ev.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
         clearTimeout(hoverTimer);
         hoverTimer=setTimeout(()=>{
-          if(!b.isConnected||b.parentElement.classList.contains('dragging')||!b.matches(':hover')||!$('finalVideo')?.paused)return;
+          if(!b.isConnected||b.parentElement.matches('.dragging,.menuOpen')||!b.matches(':hover')||!$('finalVideo')?.paused)return;
           const v=document.createElement('video');
           v.muted=true;v.playsInline=true;v.loop=true;v.className='deskHover';v.src=source(sequence[i]);
           b.querySelector('.deskCover').append(v);
@@ -497,6 +499,52 @@ const ReviewDesk=(()=>{
     openReview(title,`<video class="auditVideo" playsinline autoplay controls src="${url(file)}"></video><div class="buttons"><button class="ghost sm" id="copyPreviewFile">${icon('copy')}复制文件</button><a class="ghost sm" download href="${url(file)}?download">${icon('download')}下载视频</a></div>`,'writeModal');
     $('copyPreviewFile').onclick=()=>copyLocalFile('media',file);
   }
+  function showDecision(e){
+    for(const [kind,id] of [['keep','decideKeep'],['drop','decideDrop']]){
+      $(id).classList.toggle('on',e.decision===kind);
+      $(id).title=e.decision===kind?'恢复待审':kind==='keep'?'保留这条成片':'移至弃用';
+      if(kind==='drop')$(id).innerHTML=e.decision==='drop'?icon('back')+'恢复待审':icon('close')+'弃用';
+      $(id).setAttribute('aria-pressed',String(e.decision===kind));
+    }
+    $('takeBadge').innerHTML=badge(e);
+  }
+
+  const savingDecisions=new Set();
+  async function decide(e,kind){
+    if(savingDecisions.has(e.id))return;
+    // Another row can finish saving and filter this one out while flush is pending.
+    const index=sequence.indexOf(e);
+    const prior=e.decision,next=prior===kind?'':kind;
+    const trigger=document.activeElement;
+    const fromRail=trigger?.closest('#takeList')&&trigger.matches(':focus-visible');
+    savingDecisions.add(e.id);
+    e.decision=next;
+    try{save();await flush()}
+    catch{
+      e.decision=prior;
+      if(tab==='library'&&$('takeList')){
+        if(currentExport()===e)showDecision(e);
+        packs();fillList();
+      }
+      toast('审阅状态未保存，请刷新核对');return;
+    }finally{savingDecisions.delete(e.id)}
+    Endings.build();
+    if(tab!=='library'||!$('takeList'))return;
+    const current=currentExport()===e;
+    if(current)showDecision(e);
+    packs();fillList();
+    if(current&&index>=0&&!sequence.includes(e)&&sequence.length){
+      const listOpen=root.dataset.pane==='list';
+      select(sequence[Math.min(index,sequence.length-1)]);
+      if(listOpen)setPane('list');
+    }
+    if(!sequence.length)$('resetTakeList').focus();
+    else if(fromRail&&document.activeElement===document.body){
+      const pos=sequence.includes(e)?sequence.indexOf(e):Math.min(index,sequence.length-1);
+      all('#takeList [data-review-id]')[pos]?.focus({preventScroll:true});
+    }
+    toast(next==='keep'?'已保留':next==='drop'?'已弃用':'已恢复待审');
+  }
   function render(){
     cleanup();
     if(openOrders){
@@ -565,26 +613,8 @@ const ReviewDesk=(()=>{
       closeExports();
       copyLocalFile('out',e.file,e.id);
     };
-    const sync=()=>{
-      for(const [kind,id] of [['keep','decideKeep'],['drop','decideDrop']]){
-        $(id).classList.toggle('on',e.decision===kind);
-        $(id).title=e.decision===kind?'恢复待审':kind==='keep'?'保留这条成片':'移至弃用';
-        if(kind==='drop')$(id).innerHTML=e.decision==='drop'?icon('back')+'恢复待审':icon('close')+'弃用';
-        $(id).setAttribute('aria-pressed',String(e.decision===kind));
-      }
-      $('takeBadge').innerHTML=badge(e);
-    };
-    function decide(kind){
-      const index=sequence.indexOf(e);
-      const next=e.decision===kind?'':kind;
-      e.decision=next;Endings.build();save();sync();packs();
-      fillList();
-      if(!sequence.includes(e)&&sequence.length)select(sequence[Math.max(0,Math.min(index,sequence.length-1))]);
-      if(!sequence.length)$('resetTakeList').focus();
-      toast(next==='keep'?'已保留':next==='drop'?'已弃用':'已恢复待审');
-    }
-    $('decideKeep').onclick=()=>decide('keep');$('decideDrop').onclick=()=>decide('drop');
-    sync();packs();fillList();$('takeList').scrollTop=pos;$('folderRows').scrollTop=folderPos;
+    $('decideKeep').onclick=()=>decide(e,'keep');$('decideDrop').onclick=()=>decide(e,'drop');
+    showDecision(e);packs();fillList();$('takeList').scrollTop=pos;$('folderRows').scrollTop=folderPos;
     revealActive();
     cleanup=bindPlayer(e);
     updateTitle(e);

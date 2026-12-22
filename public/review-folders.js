@@ -189,7 +189,7 @@ const ReviewFolders=(()=>{
        (title.alias?'<button type="button" class="resetTitle" title="恢复为「'+esc(title.auto)+'」">恢复原名</button>':'')+'</div>':'');
     if(row){row.hidden=true;row.before(form)}else{shelf.prepend(form);shelf.scrollTop=0}
     const input=form.querySelector('input'),error=form.querySelector('small');
-    const anchor=row?.querySelector(film?'.takeRename':'.folderRename')||$('createFolder');
+    const anchor=row?.querySelector(film?'.takeRow':'.folderRename')||$('createFolder');
     input.defaultValue=initial;
     function previewName(){
       const caption=form.querySelector('.editCaption span');
@@ -310,13 +310,77 @@ const ReviewFolders=(()=>{
   function choice(e){
     if(selecting)return '<span class="markSelected">'+icon('check')+'</span>';
     const label=esc(filmName(e));
-    return '<span class="takeActions">'+
-      '<button type="button" class="takeRename" aria-label="重命名成片 · '+label+'" title="重命名成片 (F2)">'+icon('folderPen')+'</button>'+
-      '<button type="button" class="takeMove" aria-label="移动到文件夹 · '+label+'" title="移动到文件夹">'+icon('moveFolder')+'</button></span>';
+    const action=(value,cls,name,iconName)=>{
+      const active=e.decision===value,tip=active?'恢复待审':name;
+      return '<button type="button" class="'+cls+'" data-decision="'+value+'" aria-pressed="'+active+
+       '" aria-label="'+tip+' · '+label+'" title="'+tip+'">'+icon(active&&value==='drop'?'back':iconName)+'</button>';
+    };
+    return '<span class="takeActions">'+action('keep','takeKeep','保留','check')+
+      action('drop','takeDrop','弃用','close')+'</span>'+
+      '<button type="button" class="takeMore" aria-haspopup="menu" aria-label="更多操作 · '+label+'">'+icon('moreFiles')+'</button>';
+  }
+
+  // A contextual action always belongs to the clicked film, even when another is playing.
+  let dismiss=null;
+  function closeMenu(){dismiss?.()}
+  function openMenu(button,e,pointer){
+    closeMenu();
+    if(busy||selecting||!button.isConnected)return;
+    const row=button.parentElement,menu=document.createElement('div');
+    menu.id='takeMenu';
+    menu.setAttribute('role','menu');
+    menu.setAttribute('aria-label',filmName(e)+' 的操作');
+    menu.innerHTML='<button type="button" role="menuitem" tabindex="-1">'+icon('folderPen')+'重命名成片<kbd>F2</kbd></button>'+
+      '<button type="button" role="menuitem" tabindex="-1">'+icon('moveFolder')+'移动到文件夹</button>';
+    document.body.append(menu);
+    const items=[...menu.querySelectorAll('button')];
+    const anchor=button.getBoundingClientRect();
+    const offsetX=pointer?pointer.clientX-anchor.left:null,offsetY=pointer?pointer.clientY-anchor.top:null;
+    const place=(at,size,limit)=>Math.max(6,Math.min(at,limit-size-6));
+    function position(){
+      const rect=button.getBoundingClientRect();
+      const x=rect.left+(offsetX??rect.width/2),y=offsetY==null?rect.bottom:rect.top+offsetY;
+      menu.style.left=place(x,menu.offsetWidth,innerWidth)+'px';
+      menu.style.top=place(y,menu.offsetHeight,innerHeight)+'px';
+    }
+    position();
+    row.classList.add('menuOpen');
+    button.setAttribute('aria-expanded','true');
+    const events=new AbortController(),opts={signal:events.signal,capture:true};
+    dismiss=()=>{
+      dismiss=null;
+      events.abort();menu.remove();
+      row.classList.remove('menuOpen');
+      button.setAttribute('aria-expanded','false');
+    };
+    const outside=ev=>{if(!menu.contains(ev.target))closeMenu()};
+    for(const event of ['pointerdown','contextmenu','focusin'])document.addEventListener(event,outside,opts);
+    // Embedded browsers can resize or lose focus briefly while opening the menu.
+    window.addEventListener('resize',position,opts);
+    const list=$('takeList'),top=list.scrollTop;
+    list.addEventListener('scroll',()=>{if(list.scrollTop!==top)closeMenu()},{signal:events.signal});
+    window.addEventListener('keydown',ev=>{
+      if(!menu.contains(ev.target))return;
+      ev.stopPropagation();
+      const key=ev.key;
+      if(key==='Tab'||key==='Escape'){
+        if(key==='Escape')ev.preventDefault();
+        closeMenu();button.focus({preventScroll:true});return;
+      }
+      if(key==='F2'){ev.preventDefault();items[0].click();return}
+      if(['ArrowDown','ArrowUp','Home','End'].includes(key)){
+        ev.preventDefault();
+        const i=items.indexOf(ev.target);
+        items[key==='Home'?0:key==='End'?items.length-1:(i+(key==='ArrowDown'?1:-1)+items.length)%items.length].focus({preventScroll:true});
+      }
+    },opts);
+    items[0].onclick=()=>{closeMenu();edit(null,e)};
+    items[1].onclick=()=>{closeMenu();button.focus({preventScroll:true});moveMenu([e.id])};
+    items[0].focus({preventScroll:true});
   }
   // Use pointer capture so the in-app browser need not initiate an OS file drag.
   function dragFrom(ev,button,e){
-    if(ev.button!==0||!ev.isPrimary||ev.pointerType==='touch'||busy)return;
+    if(ev.button!==0||ev.ctrlKey||!ev.isPrimary||ev.pointerType==='touch'||busy)return;
     const {pointerId,clientX:x,clientY:y}=ev,row=button.parentElement;
     const ids=selecting&&selected.has(e.id)?[...selected]:[e.id];
     let tag=null,over=null,frame=0,px=x,py=y;
@@ -383,13 +447,24 @@ const ReviewFolders=(()=>{
     window.addEventListener('keydown',cancel,true);
     button.addEventListener('lostpointercapture',finish);
   }
-  function bindCard(button,e,play){
-    const row=button.parentElement,moveButton=row.querySelector('.takeMove');
-    if(moveButton){
-      moveButton.onclick=()=>moveMenu([e.id]);
-      row.querySelector('.takeRename').onclick=()=>edit(null,e);
+  function bindCard(button,e,play,decide){
+    const row=button.parentElement;
+    if(!selecting){
+      row.querySelector('.takeKeep').onclick=()=>decide(e,'keep');
+      row.querySelector('.takeDrop').onclick=()=>decide(e,'drop');
+      row.querySelector('.takeMore').onclick=()=>openMenu(button,e);
+      button.setAttribute('aria-haspopup','menu');
+      button.setAttribute('aria-keyshortcuts','F2 Shift+F10');
+      button.title+=' · 右键重命名或移动';
+      row.oncontextmenu=ev=>{
+        ev.preventDefault();
+        openMenu(button,e,ev.clientX||ev.clientY?ev:null);
+      };
       row.onkeydown=ev=>{
         if(ev.key==='F2'){ev.preventDefault();edit(null,e)}
+        if(ev.key==='ContextMenu'||ev.shiftKey&&ev.key==='F10'){
+          ev.preventDefault();openMenu(button,e);
+        }
       };
     }
     button.onclick=()=>{
@@ -595,7 +670,7 @@ const ReviewFolders=(()=>{
     }
     updateMarks();
   }
-  return {payload,subset,render,choice,bindCard,reset,nameLookup,filmLabels,filmName,exportName,exportGroup,
+  return {payload,subset,render,choice,bindCard,closeMenu,reset,nameLookup,filmLabels,filmName,exportName,exportGroup,
     clearSelection(){selected.clear();selecting=false},
     get selecting(){return selecting}};
 })();

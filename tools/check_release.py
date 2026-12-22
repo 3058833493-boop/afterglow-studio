@@ -11,7 +11,7 @@ FROZEN = 'tools/example-hashes.json'
 BASE = set('''.gitignore .gitattributes README.md AGENTS.md Start.command Start.bat
 studio.py deliver.py check_project.py production_task.py review_receipt.py
 tools/check_release.py tools/archive_prompts.py tools/example-hashes.json
-tests/test_tasks.py tests/test_server.py tests/test_delivery.py tests/test_production_handoff.py tests/test_reference_flow.js tests/test_ending_notes.js tests/test_comparison.js tests/test_frame_review.js tests/test_raw_review.js'''.split())
+tests/test_tasks.py tests/test_server.py tests/test_delivery.py tests/test_production_handoff.py tests/test_reference_flow.js tests/test_ending_notes.js tests/test_comparison.js tests/test_frame_review.js tests/test_raw_review.js tests/test_rail_actions.js'''.split())
 STYLE = 'desk endings-picker endings production ref-tasks ref-bb review-focus review-moments review-pair review style task-detail'
 SCRIPTS = 'boot desk frame-review raw-library ending-data endings preview production-model production prompt-templates ref-match ref-images ref-example ref-bb refs review-folders review-handoff review-moments review-pair review studio'
 CODE = BASE | {'public/index.html', 'public/PROMPTS.md'}
